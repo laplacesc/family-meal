@@ -1,0 +1,8 @@
+.meal-entry {
+  padding: 22rpx 0;
+  border-top: 1rpx solid #dfdbd0;
+}
+.meal-entry .row {
+  justify-content: space-between;
+  font-weight: 600;
+}

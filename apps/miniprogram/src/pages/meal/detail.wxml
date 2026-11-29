@@ -1,0 +1,78 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="muted">正在读取餐次…</view>
+  <view wx:elif="{{!ready}}" class="card">
+    <view class="error" role="alert">{{error}}</view>
+    <button class="secondary" bindtap="load">重新加载</button>
+    <navigator url="/pages/index/index" open-type="reLaunch" class="secondary">返回首页</navigator>
+  </view>
+  <block wx:elif="{{meal}}">
+    <view class="card">
+      <view class="row"><text class="title">{{meal.date}} {{meal.slotLabel}}</text><text class="muted">{{meal.statusLabel}}</text></view>
+      <view class="muted">预计 {{meal.timeLabel}} 开饭 · {{meal.cookLabel}}</view>
+      <view class="muted">{{householdName}}</view>
+      <view wx:if="{{meal.cancelReason}}" class="error">{{meal.cancelReason}}</view>
+    </view>
+
+    <view wx:if="{{canOrder}}" class="card">
+      <view class="title">点单</view>
+      <view class="muted">选一道菜，可以补充备注。</view>
+      <button class="primary" disabled="{{busy || !dishes.length}}" loading="{{busy}}" bindtap="addItem">
+        {{dishes.length ? '我要点菜' : '暂无可点菜品'}}
+      </button>
+    </view>
+
+    <view class="card">
+      <view class="title">已点的菜</view>
+      <view wx:if="{{!items.length}}" class="muted">还没有人点菜。</view>
+      <view wx:for="{{items}}" wx:key="id" class="item-row">
+        <navigator class="item-main" url="/pages/dish/detail?id={{item.dishId}}" hover-class="none">
+          <image wx:if="{{item.coverUrl}}" class="cover" src="{{item.coverUrl}}" mode="aspectFill" />
+          <view>
+            <view class="row">{{item.dishName}}</view>
+            <view wx:if="{{item.note}}" class="muted">备注：{{item.note}}</view>
+            <view class="muted">{{item.ordererNickname}} · {{item.statusLabel}}</view>
+            <view wx:if="{{item.rejectReason}}" class="error">{{item.rejectReason}}</view>
+          </view>
+        </navigator>
+        <view class="item-actions">
+          <button wx:if="{{isCook && meal.status === 'open' && (item.status === 'submitted' || item.status === 'rejected')}}" class="secondary mini" size="mini" disabled="{{busy}}" data-action="accept" data-id="{{item.id}}" bindtap="itemAction">接受</button>
+          <button wx:if="{{isCook && meal.status === 'open' && (item.status === 'submitted' || item.status === 'accepted')}}" class="secondary mini" size="mini" disabled="{{busy}}" data-action="reject" data-id="{{item.id}}" bindtap="itemAction">拒绝</button>
+          <button wx:if="{{item.ordererId === userId && (item.status === 'submitted' || item.status === 'accepted' || item.status === 'rejected') && (meal.status === 'pending_claim' || meal.status === 'open')}}" class="secondary mini" size="mini" disabled="{{busy}}" data-action="withdraw" data-id="{{item.id}}" bindtap="itemAction">撤回</button>
+          <navigator wx:if="{{item.ordererId === userId && item.status === 'completed'}}" class="secondary review-link" hover-class="none" url="/pages/review/form?mealId={{mealId}}&itemId={{item.id}}">评价</navigator>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{isCook && prep}}" class="card">
+      <view class="title">备餐清单</view>
+      <view wx:for="{{prep.lines}}" wx:key="dishId" class="item-row">
+        <view>
+          <view class="row">{{item.dishName}} × {{item.portions}}</view>
+          <view wx:for="{{item.orders}}" wx:for-item="order" wx:key="ordererId" class="muted">
+            {{order.ordererNickname}}{{order.note ? '（' + order.note + '）' : ''}}
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{isCook || canClaim || canManage}}" class="card">
+      <view class="title">管理</view>
+      <button wx:if="{{canClaim}}" class="primary" disabled="{{busy}}" data-action="claim" bindtap="mealAction">我来当厨师</button>
+      <button wx:if="{{canManage}}" class="secondary" disabled="{{busy}}" data-action="withdraw" bindtap="mealAction">撤回整餐</button>
+      <button wx:if="{{isCook && meal.status === 'open'}}" class="primary" disabled="{{busy}}" data-action="lock" bindtap="mealAction">截单</button>
+      <button wx:if="{{isCook && meal.status === 'locked'}}" class="secondary" disabled="{{busy}}" data-action="unlock" bindtap="mealAction">重新开放</button>
+      <button wx:if="{{canServe}}" class="primary" disabled="{{busy}}" data-action="serve" bindtap="mealAction">开饭</button>
+      <button wx:if="{{isCook && (meal.status === 'open' || meal.status === 'locked')}}" class="secondary" disabled="{{busy}}" bindtap="openTimePicker">修改开饭时间</button>
+      <button wx:if="{{canCancel}}" class="secondary" disabled="{{busy}}" data-action="cancel" bindtap="mealAction">取消这顿饭</button>
+      <view wx:if="{{showTimePicker}}">
+        <picker mode="time" value="{{pickedTime}}" bindchange="onTimePick">
+          <view class="row meal-field">{{pickedTime}}</view>
+        </picker>
+        <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="changeTime">保存时间</button>
+        <button class="secondary" disabled="{{busy}}" bindtap="cancelTimePicker">取消</button>
+      </view>
+    </view>
+
+    <view wx:if="{{error}}" class="card"><view class="error" role="alert">{{error}}</view></view>
+  </block>
+</view>

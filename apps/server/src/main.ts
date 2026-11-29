@@ -1,0 +1,68 @@
+import type { NotificationType } from '@family-meal/shared';
+import { buildApp } from './app';
+import { loadConfig } from './config';
+import { connectDb } from './db/client';
+import { recheckPendingImages } from './dishes/images';
+import { registerDishRoutes } from './dishes/routes';
+import { registerWechatEvents } from './dishes/wechat-events';
+import { registerHouseholdRoutes } from './households/routes';
+import { expirePendingMeals, hasActiveMeals, registerMealRoutes } from './meals/routes';
+import { sendOutboxJob } from './notifications/outbox';
+import { registerNotificationRoutes } from './notifications/routes';
+import { createCosStorage } from './providers/cos';
+import { createWechatProviders } from './providers/wechat';
+import { registerReviewRoutes } from './reviews/routes';
+import { createScheduler } from './scheduler';
+
+const config = loadConfig(process.env);
+const now = () => new Date();
+const { db, pool } = connectDb(config.DATABASE_URL);
+const wechat = createWechatProviders({ appid: config.WECHAT_APP_ID, secret: config.WECHAT_APP_SECRET });
+const checker = wechat.contentChecker;
+const storage = createCosStorage({
+  bucket: config.COS_BUCKET,
+  region: config.COS_REGION,
+  secretId: config.COS_SECRET_ID,
+  secretKey: config.COS_SECRET_KEY,
+});
+const templates: Record<NotificationType, string> = {
+  order_rejected: config.WECHAT_TEMPLATE_ORDER_REJECTED,
+  meal_time_changed: config.WECHAT_TEMPLATE_MEAL_TIME_CHANGED,
+  meal_cancelled: config.WECHAT_TEMPLATE_MEAL_CANCELLED,
+  meal_served: config.WECHAT_TEMPLATE_MEAL_SERVED,
+  meal_claimed: config.WECHAT_TEMPLATE_MEAL_CLAIMED,
+};
+
+const app = buildApp({ logger: true });
+const access = registerHouseholdRoutes(app, { db, auth: wechat.auth, checker, storage, now, hasActiveMeals });
+registerDishRoutes(app, { db, storage, checker, access, now });
+registerWechatEvents(app, { db, token: config.WECHAT_EVENTS_TOKEN, appid: config.WECHAT_APP_ID });
+registerMealRoutes(app, { db, checker, storage, access, now });
+registerReviewRoutes(app, { db, checker, access, now });
+registerNotificationRoutes(app, { db, access, templates });
+
+// Order matters: expiring meals enqueues notifications that the outbox job sends in the same tick.
+const scheduler = createScheduler({
+  db,
+  now,
+  jobs: [
+    { name: 'recheck-images', run: at => recheckPendingImages({ db, storage, checker }, at).then(() => undefined) },
+    { name: 'expire-meals', run: at => expirePendingMeals(db, at).then(() => undefined) },
+    {
+      name: 'send-outbox',
+      run: at => sendOutboxJob({ db, sender: wechat.subscribeSender, templates, fields: config.WECHAT_TEMPLATE_FIELDS, now: at }),
+    },
+  ],
+});
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(signal, () => {
+    void (async () => {
+      await app.close();
+      await scheduler.stop();
+      await pool.end();
+    })();
+  });
+}
+await app.listen({ host: config.HOST, port: config.PORT });
+scheduler.start();

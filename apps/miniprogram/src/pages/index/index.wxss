@@ -1,0 +1,110 @@
+.page {
+  padding: 72rpx 0 48rpx;
+}
+
+.brand {
+  padding: 0 48rpx;
+  font-size: 56rpx;
+  font-weight: 600;
+  letter-spacing: 8rpx;
+}
+
+.tagline {
+  padding: 0 48rpx;
+  margin-top: 12rpx;
+  color: #8a8478;
+}
+
+.state,
+.page > .error {
+  padding: 24rpx 48rpx;
+}
+
+.profile {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.avatar-button {
+  width: 128rpx;
+  height: 128rpx;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.avatar-button::after {
+  border: none;
+}
+
+.avatar {
+  width: 128rpx;
+  height: 128rpx;
+}
+
+.avatar-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #efe9dc;
+  color: #a89f8a;
+  font-size: 22rpx;
+}
+
+.profile-fields {
+  flex: 1;
+  min-width: 0;
+}
+
+.entries {
+  display: flex;
+  gap: 16rpx;
+}
+
+.entry {
+  flex: 1;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 20rpx 0;
+  border-top: 1rpx solid #ece6d9;
+}
+
+.member-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.cook-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.invite-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 16rpx;
+  word-break: break-all;
+}
+
+.leave {
+  margin: 24rpx;
+  color: #b5452f;
+}

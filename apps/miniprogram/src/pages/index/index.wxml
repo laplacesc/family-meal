@@ -1,0 +1,101 @@
+<view class="page">
+  <view class="brand">家常饭</view>
+  <view class="tagline">一家人的点菜单</view>
+
+  <view wx:if="{{loading}}" class="muted state">正在读取…</view>
+
+  <block wx:else>
+    <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
+    <button wx:if="{{!profile}}" class="secondary" bindtap="loadAll">重新加载</button>
+
+    <view wx:if="{{profile}}" class="card">
+      <view class="title">我的资料</view>
+      <view class="profile">
+        <button class="avatar-button" open-type="chooseAvatar" disabled="{{savingProfile}}" bind:chooseavatar="onAvatar">
+          <image wx:if="{{avatarPath}}" class="avatar" src="{{avatarPath}}" mode="aspectFill" />
+          <view wx:else class="avatar avatar-empty">头像</view>
+        </button>
+        <view class="profile-fields">
+          <input class="input" type="nickname" value="{{nicknameDraft}}" placeholder="设置昵称，家人才能认出你" maxlength="20" bindinput="onNicknameInput" />
+          <button class="secondary mini" size="mini" disabled="{{savingProfile || !nicknameDraft}}" loading="{{savingProfile}}" bindtap="saveProfileButton">保存昵称</button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{invitePreview}}" class="card">
+      <view class="title">加入「{{invitePreview.household.name}}」</view>
+      <view class="muted">{{invitePreview.inviter.nickname || '家人'}} 邀请你一起点菜</view>
+      <button class="primary" disabled="{{busy}}" loading="{{busy === 'join'}}" bindtap="joinInvite">确认加入</button>
+      <button class="secondary" disabled="{{busy}}" bindtap="dismissInvite">暂不加入</button>
+    </view>
+
+    <block wx:if="{{profile && !current}}">
+      <view class="card">
+        <view class="title">创建一个家</view>
+        <view class="muted">创建后你就是这个家的发起人，可以邀请家人加入。</view>
+        <input class="input" value="{{householdName}}" placeholder="家的名字，例如：周家饭桌" maxlength="30" bindinput="onHouseholdNameInput" />
+        <button class="primary" disabled="{{busy}}" loading="{{busy === 'create'}}" bindtap="createHousehold">创建</button>
+      </view>
+      <view class="card">
+        <view class="title">加入家人的家</view>
+        <view class="muted">打开家人分享的邀请卡片即可加入，或输入邀请码。</view>
+        <input class="input" value="{{inviteCode}}" placeholder="邀请码" bindinput="onInviteCodeInput" />
+        <button class="secondary" disabled="{{busy || !inviteCode}}" loading="{{busy === 'join'}}" bindtap="lookupInvite">查看邀请</button>
+      </view>
+    </block>
+
+    <block wx:if="{{current}}">
+      <view class="card">
+        <picker mode="selector" range="{{householdNames}}" value="{{householdIndex}}" disabled="{{busy || households.length < 2}}" bindchange="switchHousehold">
+          <view class="row">
+            <text class="title">{{current.name}}</text>
+            <text wx:if="{{households.length > 1}}" class="muted">切换家庭 ›</text>
+          </view>
+        </picker>
+        <view class="entries">
+          <button class="primary entry" bindtap="goMeals">餐次与点单</button>
+          <button class="secondary entry" bindtap="goDishes">菜品库</button>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="row">
+          <text class="title">家庭成员</text>
+          <text class="muted">{{members.length}} 人</text>
+        </view>
+        <view wx:for="{{members}}" wx:key="userId" class="member">
+          <image wx:if="{{item.avatarUrl}}" class="member-avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+          <view wx:else class="member-avatar avatar-empty"></view>
+          <view class="member-info">
+            <view>{{item.nickname || '未设置昵称'}}{{item.userId === selfId ? '（我）' : ''}}</view>
+            <view class="muted">{{item.isOwner ? '发起人' : '成员'}}{{item.isCook ? ' · 厨师' : ''}}</view>
+          </view>
+          <view wx:if="{{item.userId === selfId}}" class="cook-toggle">
+            <text class="muted">我当厨师</text>
+            <switch checked="{{item.isCook}}" disabled="{{cookBusyUserId === item.userId}}" data-id="{{item.userId}}" bindchange="toggleCook" />
+          </view>
+          <button wx:elif="{{current.isOwner}}" class="secondary mini" size="mini" data-id="{{item.userId}}" bindtap="removeMember">移除</button>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="title">邀请家人</view>
+        <view class="muted">分享邀请卡片给家人，7 天内有效，可多人使用。</view>
+        <button class="primary" open-type="share" disabled="{{sharing}}">分享邀请卡片</button>
+        <button wx:if="{{!inviteToken}}" class="secondary" disabled="{{sharing}}" loading="{{sharing}}" bindtap="prepareInvite">生成邀请码</button>
+        <view wx:else class="invite-code">
+          <text selectable class="muted">{{inviteToken}}</text>
+          <button class="secondary mini" size="mini" bindtap="copyInvite">复制</button>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="title">加入其他家</view>
+        <input class="input" value="{{inviteCode}}" placeholder="邀请码" bindinput="onInviteCodeInput" />
+        <button class="secondary" disabled="{{busy || !inviteCode}}" loading="{{busy === 'join'}}" bindtap="lookupInvite">查看邀请</button>
+      </view>
+
+      <button class="secondary leave" disabled="{{busy}}" loading="{{busy === 'leave'}}" bindtap="leaveHousehold">离开这个家</button>
+    </block>
+  </block>
+</view>

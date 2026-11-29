@@ -1,0 +1,32 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="muted">正在读取餐次…</view>
+  <view wx:elif="{{!ready}}" class="card">
+    <view class="error" role="alert">{{error}}</view>
+    <button class="secondary" bindtap="load">重新加载</button>
+    <navigator url="/pages/index/index" open-type="reLaunch" class="secondary">返回首页</navigator>
+  </view>
+  <block wx:else>
+    <view class="card">
+      <view class="title">{{householdName}}的饭桌</view>
+      <view class="muted">约好哪天吃、几点开饭，再一起点菜。</view>
+      <navigator url="/pages/meal/form" class="primary" hover-class="none">发起餐次</navigator>
+      <navigator wx:if="{{isCook}}" url="/pages/meal/form?mode=open" class="secondary" hover-class="none">开放点单</navigator>
+    </view>
+    <view class="card">
+      <view class="title">接下来的饭</view>
+      <view wx:if="{{!active.length}}" class="muted">还没有约好的餐次。</view>
+      <navigator wx:for="{{active}}" wx:key="id" class="meal-entry" url="/pages/meal/detail?id={{item.id}}&householdId={{householdId}}">
+        <view class="row"><text>{{item.date}} {{item.slotLabel}}</text><text>{{item.statusLabel}}</text></view>
+        <view class="muted">预计 {{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
+      </navigator>
+    </view>
+    <view class="card">
+      <view class="title">历史餐次</view>
+      <view wx:if="{{!history.length}}" class="muted">还没有历史餐次。</view>
+      <navigator wx:for="{{history}}" wx:key="id" class="meal-entry" url="/pages/meal/detail?id={{item.id}}&householdId={{householdId}}">
+        <view class="row"><text>{{item.date}} {{item.slotLabel}}</text><text>{{item.statusLabel}}</text></view>
+        <view class="muted">预计 {{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
+      </navigator>
+    </view>
+  </block>
+</view>

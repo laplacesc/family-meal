@@ -1,0 +1,20 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/household/invite",
+    "pages/dish/list",
+    "pages/dish/detail",
+    "pages/dish/edit",
+    "pages/meal/list",
+    "pages/meal/form",
+    "pages/meal/detail",
+    "pages/review/form"
+  ],
+  "window": {
+    "navigationBarTitleText": "家常饭",
+    "navigationBarBackgroundColor": "#f7f3ea",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f7f3ea"
+  },
+  "sitemapLocation": "sitemap.json"
+}

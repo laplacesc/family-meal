@@ -1,0 +1,21 @@
+.rating-picker {
+  display: block;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #dfdbd0;
+}
+.rating-picker .row {
+  justify-content: space-between;
+  font-size: 40rpx;
+}
+.review-text {
+  width: 100%;
+  min-height: 180rpx;
+  padding: 16rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #dfdbd0;
+  border-radius: 12rpx;
+  margin-top: 16rpx;
+}
+.count {
+  text-align: right;
+}

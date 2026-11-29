@@ -1,0 +1,40 @@
+import { z } from 'zod';
+import { parseTemplateFields } from './notifications/template-fields';
+
+const required = z.string().trim().min(1);
+const configSchema = z.object({
+  HOST: required.default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  WECHAT_APP_ID: required,
+  WECHAT_APP_SECRET: required,
+  WECHAT_EVENTS_TOKEN: required,
+  COS_BUCKET: required.regex(/^[a-z0-9-]+-\d+$/),
+  COS_REGION: required.regex(/^[a-z0-9-]+$/),
+  COS_SECRET_ID: required,
+  COS_SECRET_KEY: required,
+  WECHAT_TEMPLATE_ORDER_REJECTED: required,
+  WECHAT_TEMPLATE_MEAL_TIME_CHANGED: required,
+  WECHAT_TEMPLATE_MEAL_CANCELLED: required,
+  WECHAT_TEMPLATE_MEAL_SERVED: required,
+  WECHAT_TEMPLATE_MEAL_CLAIMED: required,
+  WECHAT_TEMPLATE_FIELDS: required.transform((value, ctx) => {
+    try {
+      return parseTemplateFields(value);
+    } catch (error) {
+      ctx.addIssue({ code: 'custom', message: (error as Error).message });
+      return z.NEVER;
+    }
+  }),
+});
+
+export function loadConfig(env: NodeJS.ProcessEnv) {
+  const result = configSchema.safeParse(env);
+  if (!result.success) {
+    // Custom issues carry messages that name keys only; built-in ones may echo the rejected value.
+    const keys = [...new Set(result.error.issues.map(issue =>
+      issue.code === 'custom' ? `${issue.path.join('.')}（${issue.message}）` : issue.path.join('.')))];
+    throw new Error('环境变量缺失或无效：' + keys.join(', '));
+  }
+  return result.data;
+}

@@ -1,0 +1,323 @@
+import {
+  ERROR_CODES, MEAL_DEFAULT_TIMES, addOrderItemBodySchema, cancelMealBodySchema,
+  changeMealTimeBodySchema, claimMealBodySchema, initiateMealBodySchema, rejectOrderItemBodySchema,
+} from '@family-meal/shared';
+import type { MealStatus, PrepLine, PrepList } from '@family-meal/shared';
+import { and, asc, eq, gt, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { Database } from '../db/client';
+import { dishes } from '../dishes/schema';
+import { AppError } from '../errors';
+import { notFound } from '../households/access';
+import type { Access } from '../households/access';
+import { lockOpenHousehold } from '../households/locking';
+import type { Tx } from '../households/locking';
+import { requireCleanText } from '../households/moderation';
+import type { ObjectStorage } from '../providers/cos';
+import type { ContentChecker } from '../providers/wechat';
+import { notifyMeal, ordererIds } from './notifications';
+import {
+  ACTIVE_MEAL_STATUSES, COOKING_STATUSES, DECIDABLE_ITEM_STATUSES, itemKey, lockMealHousehold,
+  mealConflict, mealItemsKey, mealKey, moveItems, readMealView, requireFuture, requireMealCook,
+  resolveMealTime, selectItems, selectMeal, selectMealViews, voidItems,
+} from './queries';
+import type { MealRow } from './queries';
+import { meals, orderItems } from './schema';
+
+export { hasActiveMeals } from './queries';
+
+const MEAL_TEXT_SCENE = 4;
+const CLOSED_SLOT_STATUSES: MealStatus[] = ['cancelled', 'expired'];
+const EFFECTIVE_ITEMS = ['submitted', 'accepted'] as const;
+
+function uuidParam(request: FastifyRequest, key: string): string {
+  const result = z.uuid().safeParse((request.params as Record<string, unknown>)[key]);
+  if (!result.success) throw notFound();
+  return result.data.toLowerCase();
+}
+
+async function updateMeal(tx: Tx, meal: MealRow, values: Partial<MealRow>) {
+  const [updated] = await tx.update(meals).set(values).where(and(
+    mealKey(meal.householdId, meal.id), eq(meals.status, meal.status),
+  )).returning();
+  if (!updated) throw mealConflict();
+  return updated;
+}
+
+async function claim(tx: Tx, meal: MealRow, cookId: string, time: string | undefined, timezone: string, at: Date) {
+  if (meal.status !== 'pending_claim' || meal.expectedAt <= at) throw mealConflict();
+  const expectedAt = time === undefined ? meal.expectedAt : await resolveMealTime(tx, meal.date, time, timezone);
+  requireFuture(expectedAt, at);
+  const updated = await updateMeal(tx, meal, { status: 'open', cookId, expectedAt });
+  await notifyMeal(tx, updated, 'meal_claimed', cookId, [meal.initiatorId]);
+  return readMealView(tx, meal.householdId, meal.id);
+}
+
+async function expireMeal(tx: Tx, meal: MealRow) {
+  const reason = '到开饭时间仍无人认领';
+  const updated = await updateMeal(tx, meal, { status: 'expired' });
+  await voidItems(tx, meal.householdId, meal.id);
+  await notifyMeal(tx, updated, 'meal_cancelled', undefined,
+    [meal.initiatorId, ...await ordererIds(tx, meal.householdId, meal.id)], { reason });
+}
+
+export async function expirePendingMeals(db: Database, at: Date): Promise<number> {
+  const due = and(eq(meals.status, 'pending_claim'), lte(meals.expectedAt, at));
+  const households = await db.selectDistinct({ id: meals.householdId }).from(meals).where(due);
+  let expired = 0;
+  for (const { id } of households) {
+    expired += await db.transaction(async tx => {
+      if (!await lockOpenHousehold(tx, id)) return 0;
+      const pending = await tx.select().from(meals).where(and(eq(meals.householdId, id), due));
+      for (const meal of pending) await expireMeal(tx, meal);
+      return pending.length;
+    });
+  }
+  return expired;
+}
+
+export function registerMealRoutes(app: FastifyInstance, { db, checker, storage, access, now = () => new Date() }: {
+  db: Database;
+  checker: Pick<ContentChecker, 'checkText'>;
+  storage: Pick<ObjectStorage, 'signedGet'>;
+  access: Access;
+  now?: () => Date;
+}) {
+  const secured = { preHandler: access.requireHousehold };
+  async function readItem(tx: Tx, meal: MealRow, id: string, includeCover: boolean) {
+    const [item] = await selectItems(tx, meal.householdId, meal.id, {
+      filter: eq(orderItems.id, id), storage: includeCover ? storage : undefined,
+    });
+    if (!item) throw notFound();
+    return item;
+  }
+
+  const writeMeal = <T>(request: FastifyRequest, cookRequired: boolean,
+    run: (tx: Tx, meal: MealRow, timezone: string) => Promise<T>) => {
+    const id = uuidParam(request, 'id');
+    return db.transaction(async tx => {
+      const household = await lockMealHousehold(tx, request.household.householdId, request.user.id, cookRequired);
+      return run(tx, await selectMeal(tx, household.id, id), household.timezone);
+    });
+  };
+  const asCook = <T>(request: FastifyRequest, statuses: readonly MealStatus[],
+    run: (tx: Tx, meal: MealRow, timezone: string) => Promise<T>) =>
+    writeMeal(request, false, (tx, meal, timezone) => {
+      requireMealCook(meal, request.user.id);
+      if (!statuses.includes(meal.status)) throw mealConflict();
+      return run(tx, meal, timezone);
+    });
+
+  for (const open of [false, true]) {
+    app.post(open ? '/meals/open' : '/meals', secured, async (request, reply) => {
+      const { date, slot, time } = initiateMealBodySchema.parse(request.body);
+      const { id: userId } = request.user;
+      const { householdId } = request.household;
+      const result = await db.transaction(async tx => {
+        const { timezone } = await lockMealHousehold(tx, householdId, userId, open);
+        const at = now();
+        const expectedAt = await resolveMealTime(tx, date, time ?? MEAL_DEFAULT_TIMES[slot], timezone);
+        const key = and(eq(meals.householdId, householdId), eq(meals.date, date), eq(meals.slot, slot));
+        const [overdue] = await tx.select().from(meals)
+          .where(and(key, eq(meals.status, 'pending_claim'), lte(meals.expectedAt, at)));
+        if (overdue && expectedAt > at) await expireMeal(tx, overdue);
+        // A duplicate with no explicit time may refer to an existing meal later than the default.
+        if (expectedAt <= at) {
+          if (time !== undefined) requireFuture(expectedAt, at);
+          const [existing] = await tx.select().from(meals).where(and(
+            key, notInArray(meals.status, CLOSED_SLOT_STATUSES), gt(meals.expectedAt, at),
+          ));
+          if (existing) {
+            const view = open && existing.status === 'pending_claim'
+              ? await claim(tx, existing, userId, undefined, timezone, at)
+              : await readMealView(tx, householdId, existing.id);
+            return { created: false, view };
+          }
+          requireFuture(expectedAt, at);
+        }
+        const [created] = await tx.insert(meals).values({
+          householdId, date, slot, expectedAt, initiatorId: userId,
+          status: open ? 'open' : 'pending_claim', cookId: open ? userId : null,
+        }).onConflictDoNothing({
+          target: [meals.householdId, meals.date, meals.slot],
+          where: sql`"status" not in ('cancelled', 'expired')`,
+        }).returning({ id: meals.id });
+        if (created) return { created: true, view: await readMealView(tx, householdId, created.id) };
+        const [existing] = await tx.select().from(meals).where(and(key, notInArray(meals.status, CLOSED_SLOT_STATUSES)));
+        if (!existing) throw mealConflict();
+        const view = open && existing.status === 'pending_claim'
+          ? await claim(tx, existing, userId, time, timezone, at)
+          : await readMealView(tx, householdId, existing.id);
+        return { created: false, view };
+      });
+      return reply.code(result.created ? 201 : 200).send(result.view);
+    });
+  }
+
+  app.get('/meals', secured, async request => {
+    const active = inArray(meals.status, ACTIVE_MEAL_STATUSES);
+    return { meals: await selectMealViews(db, request.household.householdId, undefined, [
+      sql`case when ${active} then 0 else 1 end`,
+      sql`case when ${active} then ${meals.expectedAt} end asc`,
+      sql`${meals.expectedAt} desc`, asc(meals.id),
+    ]) };
+  });
+
+  app.get('/meals/:id', secured, async request => {
+    const id = uuidParam(request, 'id');
+    const { householdId } = request.household;
+    return db.transaction(async tx => ({
+      ...await readMealView(tx, householdId, id),
+      items: await selectItems(tx, householdId, id, { storage }),
+    }), { isolationLevel: 'repeatable read', accessMode: 'read only' });
+  });
+
+  app.get('/meals/:id/prep', secured, async (request): Promise<PrepList> => {
+    const id = uuidParam(request, 'id');
+    const { householdId } = request.household;
+    return db.transaction(async tx => {
+      const meal = await readMealView(tx, householdId, id);
+      if (meal.cookId !== request.user.id) {
+        throw new AppError(403, ERROR_CODES.NOT_MEAL_COOK, '只有这顿饭的负责厨师可以操作');
+      }
+      const items = await selectItems(tx, householdId, id, { filter: inArray(orderItems.status, [...EFFECTIVE_ITEMS, 'completed']) });
+      const byDish = new Map<string, PrepLine>();
+      for (const { dishId, dishName, ordererId, ordererNickname, note } of items) {
+        let line = byDish.get(dishId);
+        if (!line) {
+          line = { dishId, dishName, portions: 0, orders: [] };
+          byDish.set(dishId, line);
+        }
+        line.portions++;
+        line.orders.push({ ordererId, ordererNickname, note });
+      }
+      return { meal, lines: [...byDish.values()] };
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
+  });
+
+  app.post('/meals/:id/claim', secured, async request => {
+    const { time } = claimMealBodySchema.parse(request.body ?? {});
+    return writeMeal(request, true, (tx, meal, timezone) => claim(tx, meal, request.user.id, time, timezone, now()));
+  });
+
+  app.post('/meals/:id/withdraw', secured, request => writeMeal(request, false, async (tx, meal) => {
+    if (meal.initiatorId !== request.user.id) throw new AppError(403, ERROR_CODES.FORBIDDEN, '只有发起人可以撤回餐次');
+    if (meal.status !== 'pending_claim' || meal.expectedAt <= now()) throw mealConflict();
+    const [other] = await tx.select({ id: orderItems.id }).from(orderItems).where(and(
+      mealItemsKey(meal.householdId, meal.id), ne(orderItems.ordererId, request.user.id),
+      inArray(orderItems.status, EFFECTIVE_ITEMS),
+    )).limit(1);
+    if (other) throw new AppError(409, ERROR_CODES.CONFLICT, '已有其他成员点单，只能撤回自己的订单项');
+    await updateMeal(tx, meal, { status: 'cancelled', cancelReason: '发起人已撤回' });
+    await voidItems(tx, meal.householdId, meal.id);
+    return readMealView(tx, meal.householdId, meal.id);
+  }));
+
+  app.post('/meals/:id/items', secured, async (request, reply) => {
+    const { dishId, note } = addOrderItemBodySchema.parse(request.body);
+    if (note) await requireCleanText(checker, request.user.openid, MEAL_TEXT_SCENE, note);
+    const item = await writeMeal(request, false, async (tx, meal) => {
+      requireOrdering(meal, now());
+      const [dish] = await tx.select({ listing: dishes.listing }).from(dishes).where(and(
+        eq(dishes.householdId, meal.householdId), eq(dishes.id, dishId), isNotNull(dishes.publishedRevisionId),
+      )).for('share');
+      if (!dish) throw notFound();
+      if (dish.listing === 'unlisted') throw new AppError(409, ERROR_CODES.CONFLICT, '该菜已下架');
+      const [created] = await tx.insert(orderItems).values({
+        householdId: meal.householdId, mealId: meal.id, dishId, ordererId: request.user.id, note,
+      }).returning({ id: orderItems.id });
+      return readItem(tx, meal, created!.id, true);
+    });
+    return reply.code(201).send(item);
+  });
+
+  app.post('/meals/:id/items/:itemId/withdraw', secured, async request => {
+    const itemId = uuidParam(request, 'itemId');
+    return writeMeal(request, false, async (tx, meal) => {
+      const item = await readItem(tx, meal, itemId, false);
+      if (item.ordererId !== request.user.id) throw new AppError(403, ERROR_CODES.FORBIDDEN, '不能撤回他人的订单项');
+      requireOrdering(meal, now());
+      await decideItem(tx, meal, itemId, 'withdrawn', null);
+      return readItem(tx, meal, itemId, true);
+    });
+  });
+
+  for (const decision of ['accept', 'reject'] as const) {
+    app.post(`/meals/:id/items/:itemId/${decision}`, secured, async request => {
+      const itemId = uuidParam(request, 'itemId');
+      const reason = decision === 'reject' ? rejectOrderItemBodySchema.parse(request.body).reason : null;
+      if (reason) await requireCleanText(checker, request.user.openid, MEAL_TEXT_SCENE, reason);
+      return asCook(request, ['open'], async (tx, meal) => {
+        const before = await readItem(tx, meal, itemId, true);
+        const status = decision === 'accept' ? 'accepted' : 'rejected';
+        if (before.status === status && before.rejectReason === reason) return before;
+        await decideItem(tx, meal, itemId, status, reason);
+        if (reason) {
+          await notifyMeal(tx, meal, 'order_rejected', request.user.id, [before.ordererId], { dishName: before.dishName, reason });
+        }
+        return readItem(tx, meal, itemId, true);
+      });
+    });
+  }
+
+  app.put('/meals/:id/time', secured, async request => {
+    const { time } = changeMealTimeBodySchema.parse(request.body);
+    return asCook(request, COOKING_STATUSES, async (tx, meal, timezone) => {
+      const expectedAt = await resolveMealTime(tx, meal.date, time, timezone);
+      requireFuture(expectedAt, now());
+      if (expectedAt.getTime() !== meal.expectedAt.getTime()) {
+        const updated = await updateMeal(tx, meal, { expectedAt });
+        await notifyMeal(tx, updated, 'meal_time_changed', request.user.id, await ordererIds(tx, meal.householdId, meal.id));
+      }
+      return readMealView(tx, meal.householdId, meal.id);
+    });
+  });
+
+  app.post('/meals/:id/lock', secured, request => asCook(request, ['open'], async (tx, meal) => {
+    const pending = await selectItems(tx, meal.householdId, meal.id, { filter: eq(orderItems.status, 'submitted') });
+    if (pending.length) {
+      const pendingItems = pending.map(({ id, dishName, ordererId, ordererNickname }) => ({ id, dishName, ordererId, ordererNickname }));
+      throw new AppError(409, ERROR_CODES.CONFLICT, '仍有未处理的订单项', { pendingItems });
+    }
+    await updateMeal(tx, meal, { status: 'locked' });
+    return readMealView(tx, meal.householdId, meal.id);
+  }));
+
+  app.post('/meals/:id/unlock', secured, request => asCook(request, ['locked'], async (tx, meal) => {
+    await updateMeal(tx, meal, { status: 'open' });
+    return readMealView(tx, meal.householdId, meal.id);
+  }));
+
+  app.post('/meals/:id/serve', secured, request => asCook(request, ['locked'], async (tx, meal) => {
+    const updated = await updateMeal(tx, meal, { status: 'served' });
+    await moveItems(tx, meal.householdId, meal.id, ['accepted'], 'completed');
+    await notifyMeal(tx, updated, 'meal_served', request.user.id, await ordererIds(tx, meal.householdId, meal.id));
+    return readMealView(tx, meal.householdId, meal.id);
+  }));
+
+  app.post('/meals/:id/cancel', secured, async request => {
+    const { reason } = cancelMealBodySchema.parse(request.body);
+    await requireCleanText(checker, request.user.openid, MEAL_TEXT_SCENE, reason);
+    return asCook(request, COOKING_STATUSES, async (tx, meal) => {
+      const updated = await updateMeal(tx, meal, { status: 'cancelled', cancelReason: reason });
+      await voidItems(tx, meal.householdId, meal.id);
+      await notifyMeal(tx, updated, 'meal_cancelled', request.user.id,
+        [meal.initiatorId, ...await ordererIds(tx, meal.householdId, meal.id)], { reason });
+      return readMealView(tx, meal.householdId, meal.id);
+    });
+  });
+}
+
+function requireOrdering(meal: MealRow, at: Date) {
+  if (meal.status === 'locked') throw new AppError(409, ERROR_CODES.MEAL_LOCKED, '餐次已截单');
+  if (meal.status === 'open' || (meal.status === 'pending_claim' && meal.expectedAt > at)) return;
+  throw mealConflict();
+}
+
+async function decideItem(tx: Tx, meal: MealRow, id: string, status: 'accepted' | 'rejected' | 'withdrawn', rejectReason: string | null) {
+  const [updated] = await tx.update(orderItems).set({ status, rejectReason }).where(and(
+    itemKey(meal.householdId, meal.id, id), inArray(orderItems.status, DECIDABLE_ITEM_STATUSES),
+  )).returning({ id: orderItems.id });
+  if (!updated) throw mealConflict();
+}

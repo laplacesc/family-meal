@@ -1,0 +1,123 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="muted state">加载中…</view>
+
+  <view wx:elif="{{!allow || error}}" class="error state">
+    <text>{{error}}</text>
+    <button wx:if="{{allow}}" class="secondary mini" size="mini" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="card dish-section">
+      <input
+        class="input"
+        value="{{name}}"
+        placeholder="菜名"
+        maxlength="30"
+        bindinput="onNameInput"
+      />
+      <textarea
+        class="textarea"
+        value="{{description}}"
+        placeholder="描述（选填）"
+        maxlength="2000"
+        auto-height
+        bindinput="onDescriptionInput"
+      />
+    </view>
+
+    <view class="card dish-section">
+      <view class="section-head">
+        <text class="section-title">图片（{{gallery.length}}/9）</text>
+        <button class="secondary mini" size="mini" disabled="{{!canAddImage}}" bindtap="onAddImages">添加图片</button>
+      </view>
+      <view wx:if="{{gallery.length === 0}}" class="muted hint">最多 9 张，第一张作为封面</view>
+      <view class="gallery-grid">
+        <view wx:for="{{gallery}}" wx:key="key" class="tile">
+          <image class="tile-image" src="{{item.url}}" mode="aspectFill" />
+          <text wx:if="{{item.state !== 'pass'}}" class="tile-state {{item.state === 'blocked' ? 'tile-blocked' : ''}}">
+            {{item.state === 'uploading' ? '上传中…' : item.state === 'checking' ? '检测中…' : '未通过'}}
+          </text>
+          <view class="tile-actions">
+            <button wx:if="{{index > 0}}" class="secondary mini" size="mini" data-key="{{item.key}}" data-dir="prev" bindtap="onMoveImage">前移</button>
+            <button wx:if="{{index < gallery.length - 1}}" class="secondary mini" size="mini" data-key="{{item.key}}" data-dir="next" bindtap="onMoveImage">后移</button>
+            <button class="secondary mini" size="mini" data-key="{{item.key}}" bindtap="onRemoveImage">删除</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="card dish-section">
+      <view class="section-head">
+        <text class="section-title">用料（{{ingredients.length}}/50）</text>
+        <button class="secondary mini" size="mini" disabled="{{!canAddIngredient}}" bindtap="onAddIngredient">添加用料</button>
+      </view>
+      <view wx:if="{{ingredients.length === 0}}" class="muted hint">例如：番茄 2 个；不填用量与单位会显示"适量"</view>
+      <view wx:for="{{ingredients}}" wx:key="key" class="ingredient-edit">
+        <input
+          class="input ingredient-name-input"
+          value="{{item.name}}"
+          placeholder="名称"
+          data-key="{{item.key}}"
+          data-field="name"
+          bindinput="onIngredientInput"
+        />
+        <input
+          class="input ingredient-qty-input"
+          value="{{item.quantity}}"
+          placeholder="用量"
+          data-key="{{item.key}}"
+          data-field="quantity"
+          bindinput="onIngredientInput"
+        />
+        <input
+          class="input ingredient-unit-input"
+          value="{{item.unit}}"
+          placeholder="单位"
+          data-key="{{item.key}}"
+          data-field="unit"
+          bindinput="onIngredientInput"
+        />
+        <view class="mini-actions">
+          <button wx:if="{{index > 0}}" class="secondary mini" size="mini" data-key="{{item.key}}" data-dir="prev" bindtap="onMoveIngredient">上移</button>
+          <button wx:if="{{index < ingredients.length - 1}}" class="secondary mini" size="mini" data-key="{{item.key}}" data-dir="next" bindtap="onMoveIngredient">下移</button>
+          <button class="secondary mini" size="mini" data-key="{{item.key}}" bindtap="onRemoveIngredient">删除</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="card dish-section">
+      <view class="section-head">
+        <text class="section-title">步骤（{{steps.length}}/30）</text>
+        <button class="secondary mini" size="mini" disabled="{{!canAddStep}}" bindtap="onAddStep">添加步骤</button>
+      </view>
+      <view wx:if="{{steps.length === 0}}" class="muted hint">按烹饪顺序填写步骤</view>
+      <view wx:for="{{steps}}" wx:key="key" class="step-edit">
+        <view class="step-head">
+          <view class="step-index">{{index + 1}}</view>
+          <button wx:if="{{index > 0}}" class="secondary mini" size="mini" data-key="{{item.key}}" data-dir="prev" bindtap="onMoveStep">上移</button>
+          <button wx:if="{{index < steps.length - 1}}" class="secondary mini" size="mini" data-key="{{item.key}}" data-dir="next" bindtap="onMoveStep">下移</button>
+          <button class="secondary mini" size="mini" data-key="{{item.key}}" bindtap="onRemoveStep">删除</button>
+        </view>
+        <textarea
+          class="textarea"
+          value="{{item.text}}"
+          placeholder="步骤说明"
+          auto-height
+          data-key="{{item.key}}"
+          bindinput="onStepInput"
+        />
+        <view class="step-image-edit">
+          <image wx:if="{{item.imageUrl}}" class="step-image" src="{{item.imageUrl}}" mode="aspectFill" />
+          <button wx:if="{{!item.imageUrl}}" class="secondary mini" size="mini" data-key="{{item.key}}" bindtap="onAddStepImage">添加步骤图</button>
+          <button wx:if="{{item.imageUrl}}" class="secondary mini" size="mini" data-key="{{item.key}}" bindtap="onRemoveStepImage">移除步骤图</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="note muted">提交后将进行内容审核，通过后对成员可见。</view>
+
+    <view class="actions">
+      <button class="primary" disabled="{{saving}}" bindtap="onSubmit">{{saving ? '提交中…' : '提交审核'}}</button>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,108 @@
+import type { ImageCheckStatus } from '@family-meal/shared';
+import { and, eq, inArray, lte } from 'drizzle-orm';
+import type { Database } from '../db/client';
+import { users } from '../db/schema';
+import type { Tx } from '../households/locking';
+import type { ObjectStorage } from '../providers/cos';
+import type { ContentChecker } from '../providers/wechat';
+import { dishes, dishRevisionImages, dishRevisions, images } from './schema';
+
+export const IMAGE_RECHECK_MS = 30 * 60 * 1000;
+export type ImageRow = typeof images.$inferSelect;
+
+export function imageVisibleUrl(
+  storage: Pick<ObjectStorage, 'signedGet'>,
+  image: Pick<ImageRow, 'ownerId' | 'checkStatus' | 'objectKey'>,
+  viewerId: string,
+): string | null {
+  return image.checkStatus === 'pass' || (image.checkStatus !== 'uploading' && image.ownerId === viewerId)
+    ? storage.signedGet(image.objectKey)
+    : null;
+}
+
+export function deriveRevisionStatus(statuses: readonly ImageCheckStatus[]) {
+  if (statuses.includes('blocked')) return 'blocked';
+  return statuses.every(status => status === 'pass') ? 'approved' : 'pending';
+}
+
+interface ImageModerationDeps {
+  db: Database;
+  storage: Pick<ObjectStorage, 'signedGet'>;
+  checker: Pick<ContentChecker, 'submitImage'>;
+}
+
+/** Caller holds the image row lock across submission, so completion and rechecks cannot submit it twice. */
+export async function submitImageCheck(
+  tx: Tx,
+  { storage, checker }: Omit<ImageModerationDeps, 'db'>,
+  image: ImageRow,
+  openid: string,
+  submittedAt: Date,
+): Promise<Pick<ImageRow, 'checkStatus' | 'traceId'>> {
+  const url = storage.signedGet(image.objectKey);
+  let traceId = image.traceId;
+  try {
+    traceId = await checker.submitImage(openid, url, image.purpose === 'avatar' ? 1 : 3);
+  } catch {
+    // Still checking; keep any existing attempt matchable and schedule another in 30 minutes.
+  }
+  const update = { checkStatus: 'checking', traceId } as const;
+  await tx.update(images).set({ ...update, submittedAt }).where(eq(images.id, image.id));
+  return update;
+}
+
+/** Retries incomplete checks. Use from the scheduler; stale trace IDs stop matching after a successful resubmission. */
+export async function recheckPendingImages(deps: ImageModerationDeps, now = new Date()): Promise<number> {
+  const { db } = deps;
+  const due = and(eq(images.checkStatus, 'checking'), lte(images.submittedAt, new Date(now.getTime() - IMAGE_RECHECK_MS)));
+  const candidates = await db.select({ id: images.id }).from(images).where(due);
+  let submitted = 0;
+  for (const { id } of candidates) {
+    submitted += await db.transaction(async tx => {
+      const [row] = await tx.select({ image: images, openid: users.openid }).from(images)
+        .innerJoin(users, eq(users.id, images.ownerId)).where(and(eq(images.id, id), due))
+        .for('update', { of: images, skipLocked: true });
+      if (!row) return 0;
+      const result = await submitImageCheck(tx, deps, row.image, row.openid, now);
+      return Number(result.traceId !== row.image.traceId);
+    });
+  }
+  return submitted;
+}
+
+/** Applies a definitive verdict exactly once, recomputing each referencing revision under its dish lock. */
+export async function applyImageVerdict(db: Database, traceId: string, checkStatus: 'pass' | 'blocked') {
+  await db.transaction(async tx => {
+    const [image] = await tx.update(images).set({ checkStatus })
+      .where(and(eq(images.traceId, traceId), eq(images.checkStatus, 'checking')))
+      .returning({ id: images.id, householdId: images.householdId });
+    if (!image?.householdId) return;
+    const householdId = image.householdId;
+    const affected = await tx.select({ id: dishRevisions.id, dishId: dishRevisions.dishId })
+      .from(dishRevisionImages).innerJoin(dishRevisions, eq(dishRevisions.id, dishRevisionImages.revisionId))
+      .where(and(eq(dishRevisionImages.imageId, image.id), eq(dishRevisionImages.householdId, householdId)));
+    if (affected.length === 0) return;
+    // Every edit and verdict takes the dish lock after locking the involved image rows. Serialize
+    // concurrent verdicts (including a shared image used in several dishes) in the same lock order.
+    const rows = await tx.select({ id: dishes.id, latestRevisionId: dishes.latestRevisionId })
+      .from(dishes).where(and(eq(dishes.householdId, householdId), inArray(dishes.id, affected.map(r => r.dishId))))
+      .orderBy(dishes.id).for('no key update');
+    const latestByDish = new Map(rows.map(dish => [dish.id, dish.latestRevisionId]));
+    const statusesByRevision = new Map<string, ImageCheckStatus[]>();
+    const checks = await tx.select({ revisionId: dishRevisionImages.revisionId, status: images.checkStatus })
+      .from(dishRevisionImages).innerJoin(images, eq(images.id, dishRevisionImages.imageId))
+      .where(and(eq(dishRevisionImages.householdId, householdId), inArray(dishRevisionImages.revisionId, affected.map(r => r.id))));
+    for (const { revisionId, status } of checks) {
+      const statuses = statusesByRevision.get(revisionId);
+      if (statuses) statuses.push(status);
+      else statusesByRevision.set(revisionId, [status]);
+    }
+    for (const rev of affected) {
+      const status = deriveRevisionStatus(statusesByRevision.get(rev.id)!);
+      await tx.update(dishRevisions).set({ status }).where(eq(dishRevisions.id, rev.id));
+      if (status === 'approved' && latestByDish.get(rev.dishId) === rev.id) {
+        await tx.update(dishes).set({ publishedRevisionId: rev.id }).where(eq(dishes.id, rev.dishId));
+      }
+    }
+  });
+}

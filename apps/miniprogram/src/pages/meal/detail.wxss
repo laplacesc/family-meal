@@ -1,0 +1,34 @@
+.item-row {
+  padding: 20rpx 0;
+  border-top: 1rpx solid #dfdbd0;
+}
+.item-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+.cover {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+  background: #f2efe8;
+}
+.item-actions {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+.review-link {
+  display: inline-flex;
+  align-items: center;
+  font-size: 24rpx;
+  padding: 6rpx 20rpx;
+}
+.item-row .row {
+  font-weight: 600;
+}
+.meal-field {
+  justify-content: space-between;
+  padding: 24rpx 0;
+}

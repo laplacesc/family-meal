@@ -1,0 +1,341 @@
+import { randomUUID } from 'node:crypto';
+import {
+  DISH_MAX_IMAGES,
+  ERROR_CODES,
+  createUploadBodySchema,
+  dishBodySchema,
+  dishListQuerySchema,
+  dishListingBodySchema,
+} from '@family-meal/shared';
+import type {
+  DishContent,
+  DishDetail,
+  DishImage,
+  DishRevisionStatus,
+  DishStatus,
+  DishSummary,
+  UploadStatus,
+  UploadTicket,
+} from '@family-meal/shared';
+import { and, desc, eq, ilike, inArray, isNotNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { Database } from '../db/client';
+import { AppError } from '../errors';
+import type { Access } from '../households/access';
+import { notFound } from '../households/access';
+import type { Tx } from '../households/locking';
+import { requireCleanText } from '../households/moderation';
+import type { ObjectStorage } from '../providers/cos';
+import type { ContentChecker } from '../providers/wechat';
+import { dishLastOrderedAt, dishRatings } from '../reviews/aggregates';
+import { deriveRevisionStatus, imageVisibleUrl, submitImageCheck } from './images';
+import type { ImageRow } from './images';
+import { dishRevisionImages, dishRevisions, dishes, images } from './schema';
+
+/** msg_sec_check / media_check_async scene 3 (论坛): dishes are posts shared with the household. */
+const DISH_SCENE = 3;
+
+export interface DishRouteDeps {
+  db: Database;
+  storage: ObjectStorage;
+  checker: Pick<ContentChecker, 'checkText' | 'submitImage'>;
+  /** The instance returned by registerHouseholdRoutes. */
+  access: Access;
+  now?: () => Date;
+}
+
+type DishRow = typeof dishes.$inferSelect;
+type RevisionRow = typeof dishRevisions.$inferSelect;
+
+/** Members see 已上架 only; 审核中 / 被拦截 exist only before the first approval (design D5). */
+export function deriveDishStatus(
+  listing: DishRow['listing'],
+  publishedRevisionId: string | null,
+  latestStatus: DishRevisionStatus,
+): DishStatus {
+  if (listing === 'unlisted') return 'unlisted';
+  if (publishedRevisionId) return 'listed';
+  return latestStatus === 'blocked' ? 'blocked' : 'pending';
+}
+
+const uuidParam = (request: FastifyRequest, name: string) => {
+  const parsed = z.uuid().safeParse((request.params as Record<string, unknown>)[name]);
+  if (!parsed.success) throw notFound();
+  return parsed.data.toLowerCase();
+};
+
+const invalid = (message: string) => new AppError(422, ERROR_CODES.VALIDATION_FAILED, message);
+
+function requireCook(request: FastifyRequest) {
+  if (!request.household.isCook) throw new AppError(403, ERROR_CODES.FORBIDDEN, '开启厨师身份后才能发布或编辑菜品');
+}
+
+export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
+  const { db, storage, checker, access, now = () => new Date() } = deps;
+
+  const uploadStatus = (image: ImageRow): UploadStatus => ({
+    imageId: image.id,
+    status: image.checkStatus,
+    url: imageVisibleUrl(storage, image, image.ownerId),
+  });
+
+  app.post('/uploads', { preHandler: access.requireUser }, async (request, reply) => {
+    const { purpose, contentType } = createUploadBodySchema.parse(request.body);
+    const id = randomUUID();
+    let householdId: string | null = null;
+    let objectKey = `users/${request.user.id}/avatars/${id}`;
+    if (purpose === 'dish') {
+      await access.requireHousehold(request);
+      requireCook(request);
+      householdId = request.household.householdId;
+      objectKey = `households/${householdId}/dishes/${id}`;
+    }
+    const upload = storage.createUpload(objectKey, contentType);
+    await db.insert(images).values({ id, householdId, ownerId: request.user.id, purpose, objectKey });
+    const ticket: UploadTicket = { imageId: id, upload };
+    return reply.code(201).send(ticket);
+  });
+
+  /** Idempotent: only the first call submits the image to media_check_async. */
+  app.post('/uploads/:id/complete', { preHandler: access.requireUser }, async request => {
+    const id = uuidParam(request, 'id');
+    const image = await db.transaction(async tx => {
+      const [row] = await tx.select().from(images)
+        .where(and(eq(images.id, id), eq(images.ownerId, request.user.id)))
+        .for('update');
+      if (!row) throw notFound();
+      if (row.checkStatus !== 'uploading') return row;
+      return { ...row, ...await submitImageCheck(tx, { storage, checker }, row, request.user.openid, now()) };
+    });
+    return uploadStatus(image);
+  });
+
+  app.get('/uploads/:id', { preHandler: access.requireUser }, async request => {
+    const id = uuidParam(request, 'id');
+    const [image] = await db.select().from(images).where(and(eq(images.id, id), eq(images.ownerId, request.user.id)));
+    if (!image) throw notFound();
+    return uploadStatus(image);
+  });
+
+  /** Gallery images and step images of the given revisions, ready for `viewerId`. */
+  async function loadContents(householdId: string, revisions: RevisionRow[], viewerId: string) {
+    const rows = revisions.length === 0 ? [] : await db
+      .select({ revisionId: dishRevisionImages.revisionId, position: dishRevisionImages.position, image: images })
+      .from(dishRevisionImages)
+      .innerJoin(images, eq(images.id, dishRevisionImages.imageId))
+      .where(and(
+        eq(dishRevisionImages.householdId, householdId),
+        inArray(dishRevisionImages.revisionId, revisions.map(revision => revision.id)),
+      ));
+    const contents = new Map<string, DishContent>();
+    for (const revision of revisions) {
+      const own = rows.filter(row => row.revisionId === revision.id);
+      const byId = new Map(own.map(row => [row.image.id, toDishImage(row.image, viewerId)]));
+      contents.set(revision.id, {
+        revisionId: revision.id,
+        status: revision.status,
+        name: revision.name,
+        description: revision.description,
+        images: own.filter(row => row.position !== null)
+          .sort((a, b) => a.position! - b.position!)
+          .map(row => byId.get(row.image.id)!),
+        ingredients: revision.ingredients,
+        steps: revision.steps.map(step => ({ text: step.text, image: step.imageId ? byId.get(step.imageId)! : null })),
+      });
+    }
+    return contents;
+  }
+
+  const toDishImage = (image: ImageRow, viewerId: string): DishImage => ({
+    id: image.id,
+    status: image.checkStatus as DishImage['status'],
+    url: imageVisibleUrl(storage, image, viewerId),
+  });
+
+  const published = alias(dishRevisions, 'published');
+  const latest = alias(dishRevisions, 'latest');
+
+  /** The dish as `request`'s member sees it; 404 when it is not visible to them. */
+  async function loadDetail(request: FastifyRequest, dishId: string): Promise<DishDetail> {
+    const { householdId, isCook } = request.household;
+    const [row] = await db.select({ dish: dishes, published, latest }).from(dishes)
+      .leftJoin(published, eq(published.id, dishes.publishedRevisionId))
+      .innerJoin(latest, eq(latest.id, dishes.latestRevisionId))
+      .where(and(eq(dishes.householdId, householdId), eq(dishes.id, dishId)));
+    if (!row || (!isCook && !row.published)) throw notFound();
+    const draft = isCook && row.latest.id !== row.published?.id ? row.latest : null;
+    const [contents, ratings, lastOrdered] = await Promise.all([
+      loadContents(householdId, [row.published, draft].filter(r => r !== null), request.user.id),
+      dishRatings(db, householdId, [dishId]),
+      dishLastOrderedAt(db, householdId, [dishId]),
+    ]);
+    return {
+      id: row.dish.id,
+      status: deriveDishStatus(row.dish.listing, row.dish.publishedRevisionId, row.latest.status),
+      authorId: row.dish.authorId,
+      published: row.published ? contents.get(row.published.id)! : null,
+      draft: draft ? contents.get(draft.id)! : null,
+      rating: ratings.get(dishId) ?? null,
+      lastOrderedAt: lastOrdered.get(dishId) ?? null,
+    };
+  }
+
+  app.get('/dishes', { preHandler: access.requireHousehold }, async request => {
+    const { householdId, isCook } = request.household;
+    const { q, sort } = dishListQuerySchema.parse(request.query);
+    const name = isCook ? sql<string>`coalesce(${published.name}, ${latest.name})` : published.name;
+    const rows = await db.select({ dish: dishes, published, latest }).from(dishes)
+      .leftJoin(published, eq(published.id, dishes.publishedRevisionId))
+      .innerJoin(latest, eq(latest.id, dishes.latestRevisionId))
+      .where(and(
+        eq(dishes.householdId, householdId),
+        isCook ? undefined : and(eq(dishes.listing, 'listed'), isNotNull(dishes.publishedRevisionId)),
+        q ? ilike(name, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+      ))
+      .orderBy(desc(dishes.createdAt), desc(dishes.id));
+    const shown = rows.map(row => row.published ?? row.latest);
+    const covers = shown.length === 0 ? [] : await db.select({ revisionId: dishRevisionImages.revisionId, image: images })
+      .from(dishRevisionImages)
+      .innerJoin(images, eq(images.id, dishRevisionImages.imageId))
+      .where(and(
+        eq(dishRevisionImages.householdId, householdId),
+        inArray(dishRevisionImages.revisionId, shown.map(revision => revision.id)),
+        eq(dishRevisionImages.position, 0),
+      ));
+    const coverOf = new Map(covers.map(cover => [cover.revisionId, toDishImage(cover.image, request.user.id)]));
+    const dishIds = rows.map(row => row.dish.id);
+    const [ratings, lastOrdered] = await Promise.all([
+      dishRatings(db, householdId, dishIds),
+      dishLastOrderedAt(db, householdId, dishIds),
+    ]);
+    const summaries: DishSummary[] = rows.map((row, index) => ({
+      id: row.dish.id,
+      status: deriveDishStatus(row.dish.listing, row.dish.publishedRevisionId, row.latest.status),
+      name: shown[index]!.name,
+      cover: coverOf.get(shown[index]!.id) ?? null,
+      rating: ratings.get(row.dish.id) ?? null,
+      lastOrderedAt: lastOrdered.get(row.dish.id) ?? null,
+      revisionStatus: isCook && row.latest.id !== row.published?.id
+        ? row.latest.status as Exclude<DishRevisionStatus, 'approved'>
+        : null,
+    }));
+    if (sort === 'rating') {
+      summaries.sort((a, b) =>
+        (b.rating?.average ?? 0) - (a.rating?.average ?? 0) ||
+        (b.rating?.count ?? 0) - (a.rating?.count ?? 0));
+    } else if (sort === 'recentlyOrdered') {
+      summaries.sort((a, b) => {
+        if (a.lastOrderedAt === b.lastOrderedAt) return 0;
+        if (a.lastOrderedAt === null) return 1;
+        if (b.lastOrderedAt === null) return -1;
+        return a.lastOrderedAt < b.lastOrderedAt ? 1 : -1;
+      });
+    }
+    return { dishes: summaries };
+  });
+
+  app.get('/dishes/:id', { preHandler: access.requireHousehold }, request => loadDetail(request, uuidParam(request, 'id')));
+
+  /** Checks the text synchronously, then stores a new revision; `dishId` null creates the dish. */
+  async function saveRevision(request: FastifyRequest, dishId: string | null): Promise<string> {
+    requireCook(request);
+    const { householdId } = request.household;
+    const body = dishBodySchema.parse(request.body);
+    if (body.imageIds.length > DISH_MAX_IMAGES) throw invalid(`每道菜最多 ${DISH_MAX_IMAGES} 张图片`);
+    if (new Set(body.imageIds).size !== body.imageIds.length) throw invalid('同一张图片不能重复添加');
+    const texts: [string, string][] = [
+      ['菜名', body.name],
+      ['描述', body.description],
+      ['用料', body.ingredients.map(item => [item.name, item.quantity, item.unit].filter(Boolean).join(' ')).join('\n')],
+      ['步骤', body.steps.map(step => step.text).join('\n')],
+    ];
+    for (const [label, text] of texts) {
+      if (text === '') continue;
+      try {
+        await requireCleanText(checker, request.user.openid, DISH_SCENE, text);
+      } catch (error) {
+        if (error instanceof AppError && error.code === ERROR_CODES.CONTENT_REJECTED) {
+          throw new AppError(422, ERROR_CODES.CONTENT_REJECTED, `${label}未通过检测，请修改后重试`);
+        }
+        throw error;
+      }
+    }
+    const stepImageIds = body.steps.flatMap(step => step.imageId ? [step.imageId.toLowerCase()] : []);
+    const gallery = body.imageIds.map(id => id.toLowerCase());
+    const allIds = [...new Set([...gallery, ...stepImageIds])];
+
+    return db.transaction(async tx => {
+      // Image rows first, dish row second: the same order applyImageVerdict locks them in.
+      const used = await lockUsableImages(tx, householdId, allIds);
+      let id = dishId;
+      if (id === null) {
+        const [dish] = await tx.insert(dishes).values({ householdId, authorId: request.user.id, createdAt: now() })
+          .returning({ id: dishes.id });
+        id = dish!.id;
+      } else {
+        const [dish] = await tx.select({ id: dishes.id }).from(dishes)
+          .where(and(eq(dishes.householdId, householdId), eq(dishes.id, id)))
+          .for('no key update');
+        if (!dish) throw notFound();
+      }
+      const status = deriveRevisionStatus(used.map(image => image.checkStatus));
+      const [revision] = await tx.insert(dishRevisions).values({
+        householdId,
+        dishId: id,
+        name: body.name,
+        description: body.description,
+        ingredients: body.ingredients,
+        steps: body.steps,
+        status,
+        createdAt: now(),
+      }).returning({ id: dishRevisions.id });
+      const revisionId = revision!.id;
+      if (allIds.length > 0) {
+        await tx.insert(dishRevisionImages).values(allIds.map(imageId => {
+          const position = gallery.indexOf(imageId);
+          return { householdId, revisionId, imageId, position: position === -1 ? null : position };
+        }));
+      }
+      await tx.update(dishes)
+        .set(status === 'approved' ? { latestRevisionId: revisionId, publishedRevisionId: revisionId } : { latestRevisionId: revisionId })
+        .where(eq(dishes.id, id));
+      return id;
+    });
+  }
+
+  async function lockUsableImages(tx: Tx, householdId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    const rows = await tx.select({ id: images.id, checkStatus: images.checkStatus }).from(images)
+      .where(and(eq(images.householdId, householdId), eq(images.purpose, 'dish'), inArray(images.id, ids)))
+      .orderBy(images.id)
+      .for('share');
+    if (rows.length !== ids.length) throw invalid('图片不存在，请重新上传');
+    if (rows.some(row => row.checkStatus === 'uploading')) throw invalid('图片尚未上传完成');
+    if (rows.some(row => row.checkStatus === 'blocked')) throw invalid('有图片未通过检测，请更换后重试');
+    return rows;
+  }
+
+  app.post('/dishes', { preHandler: access.requireHousehold }, async (request, reply) => {
+    const id = await saveRevision(request, null);
+    return reply.code(201).send(await loadDetail(request, id));
+  });
+
+  /** Edits keep members on the published revision until the new one is approved. */
+  app.put('/dishes/:id', { preHandler: access.requireHousehold }, async request => {
+    const id = await saveRevision(request, uuidParam(request, 'id'));
+    return loadDetail(request, id);
+  });
+
+  app.put('/dishes/:id/listing', { preHandler: access.requireHousehold }, async request => {
+    const id = uuidParam(request, 'id');
+    requireCook(request);
+    const { listing } = dishListingBodySchema.parse(request.body);
+    const updated = await db.update(dishes).set({ listing })
+      .where(and(eq(dishes.householdId, request.household.householdId), eq(dishes.id, id)))
+      .returning({ id: dishes.id });
+    if (updated.length === 0) throw notFound();
+    return loadDetail(request, id);
+  });
+}

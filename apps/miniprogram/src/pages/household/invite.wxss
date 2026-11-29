@@ -1,0 +1,16 @@
+.inviter {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.inviter-avatar {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+}
+
+.household-name {
+  margin-top: 24rpx;
+  font-size: 40rpx;
+}

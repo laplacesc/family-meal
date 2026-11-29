@@ -1,0 +1,90 @@
+page {
+  background: #f7f3ea;
+  color: #2c2a26;
+  font-size: 28rpx;
+}
+
+.screen {
+  padding: 24rpx 0 48rpx;
+}
+
+.card {
+  margin: 24rpx;
+  padding: 32rpx;
+  background: #fffdf8;
+  border: 1rpx solid #e6dfd1;
+  border-radius: 16rpx;
+}
+
+.title {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16rpx;
+}
+
+.muted {
+  color: #8a8478;
+  font-size: 26rpx;
+}
+
+.error {
+  color: #b5452f;
+  font-size: 26rpx;
+  margin-top: 12rpx;
+}
+
+.input {
+  background: #fffdf8;
+  border: 1rpx solid #e6dfd1;
+  border-radius: 12rpx;
+  /* Native input has a fixed line box; vertical padding would clip its text. */
+  height: 80rpx;
+  line-height: 80rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 16rpx;
+}
+
+.primary,
+.secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24rpx;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+}
+
+.primary {
+  background: #2c2a26;
+  color: #fffdf8;
+  padding: 20rpx 0;
+}
+
+.secondary {
+  background: #efe9dc;
+  color: #2c2a26;
+  padding: 16rpx 0;
+}
+
+/* Inline row actions: size="mini" alone keeps the full-width margins and padding above. */
+.secondary.mini {
+  display: inline-flex;
+  margin: 0;
+  padding: 8rpx 24rpx;
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+button.primary[disabled],
+button.secondary[disabled] {
+  opacity: 0.5;
+}

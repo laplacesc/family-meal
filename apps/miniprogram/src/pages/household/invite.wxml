@@ -1,0 +1,19 @@
+<view class="screen">
+  <view wx:if="{{loading}}" class="muted card">正在读取邀请…</view>
+  <view wx:elif="{{preview}}" class="card">
+    <view class="inviter">
+      <image wx:if="{{preview.inviter.avatarUrl}}" class="inviter-avatar" src="{{preview.inviter.avatarUrl}}" mode="aspectFill" />
+      <view class="muted">{{preview.inviter.nickname || '家人'}} 邀请你加入</view>
+    </view>
+    <view class="title household-name">{{preview.household.name}}</view>
+    <view class="muted">加入后可以一起点菜、看菜品库和评价。</view>
+    <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
+    <button class="primary" disabled="{{joining}}" loading="{{joining}}" bindtap="join">确认加入</button>
+    <button class="secondary" disabled="{{joining}}" bindtap="goHome">暂不加入</button>
+  </view>
+  <view wx:else class="card">
+    <view class="error" role="alert">{{error || '邀请已失效'}}</view>
+    <button class="secondary" bindtap="load">重试</button>
+    <button class="secondary" bindtap="goHome">返回首页</button>
+  </view>
+</view>

@@ -1,0 +1,8 @@
+.meal-field {
+  display: block;
+  padding: 24rpx 0;
+  border-bottom: 1rpx solid #dfdbd0;
+}
+.meal-field .row {
+  justify-content: space-between;
+}

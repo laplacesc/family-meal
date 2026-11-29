@@ -1,0 +1,175 @@
+.state {
+  padding: 48rpx 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.dish-section {
+  margin: 24rpx 24rpx 0;
+  padding: 28rpx;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16rpx;
+  margin-bottom: 16rpx;
+}
+
+.section-title {
+  font-size: 26rpx;
+  color: #8a8478;
+}
+
+.hint {
+  margin-bottom: 16rpx;
+  font-size: 24rpx;
+}
+
+.input,
+.textarea {
+  background: #fffdf8;
+  border: 1rpx solid #e6dfd1;
+  border-radius: 12rpx;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 12rpx;
+}
+
+.input {
+  height: 80rpx;
+  line-height: 80rpx;
+  padding: 0 20rpx;
+}
+
+.input:first-child {
+  margin-top: 0;
+}
+
+.textarea {
+  min-height: 160rpx;
+  padding: 16rpx 20rpx;
+}
+
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20rpx;
+}
+
+.tile {
+  width: 200rpx;
+}
+
+.tile-image {
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 12rpx;
+  background: #efe9dc;
+}
+
+.tile-state {
+  display: block;
+  font-size: 22rpx;
+  color: #8a8478;
+  margin-top: 6rpx;
+}
+
+.tile-blocked {
+  color: #b5452f;
+}
+
+.tile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 8rpx;
+}
+
+.ingredient-edit {
+  display: flex;
+  gap: 12rpx;
+  align-items: center;
+  margin-bottom: 16rpx;
+  flex-wrap: wrap;
+}
+
+.ingredient-edit:last-child {
+  margin-bottom: 0;
+}
+
+.ingredient-name-input {
+  flex: 2 1 200rpx;
+}
+
+.ingredient-qty-input {
+  flex: 1 1 100rpx;
+}
+
+.ingredient-unit-input {
+  flex: 1 1 100rpx;
+}
+
+.mini-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12rpx;
+  width: 100%;
+}
+
+.step-edit {
+  margin-bottom: 24rpx;
+  padding-bottom: 24rpx;
+  border-bottom: 1rpx solid #efe9dc;
+}
+
+.step-edit:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.step-head {
+  display: flex;
+  gap: 8rpx;
+  align-items: center;
+}
+
+.step-index {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  background: #2c2a26;
+  color: #fffdf8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: auto;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+
+.step-image-edit {
+  margin-top: 12rpx;
+  display: flex;
+  gap: 12rpx;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.step-image {
+  width: 200rpx;
+  border-radius: 12rpx;
+}
+
+.note {
+  padding: 16rpx 24rpx 0;
+  font-size: 24rpx;
+}
+
+.actions {
+  padding: 24rpx;
+}
