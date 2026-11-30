@@ -1,15 +1,10 @@
 import { z } from 'zod';
+import { DISH_DESCRIPTION_MAX, DISH_INGREDIENTS_MAX, DISH_NAME_MAX, DISH_STEPS_MAX } from './constants';
 import { pageQuerySchema } from './pagination';
 import type { Page } from './pagination';
 import { ingredientSchema, recipeStepSchema } from './schemas';
 import type { Ingredient } from './schemas';
 
-/** Gallery limit per dish; the server answers a 10th image with 422 "最多 9 张图片". */
-export const DISH_MAX_IMAGES = 9;
-export const DISH_NAME_MAX = 30;
-export const DISH_DESCRIPTION_MAX = 2000;
-export const DISH_INGREDIENTS_MAX = 50;
-export const DISH_STEPS_MAX = 30;
 /** Formats media_check_async accepts as images (webp is not one of them). */
 export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp'] as const;
 
@@ -129,10 +124,4 @@ export interface DishDetail {
   rating: DishRating | null;
   /** ISO 8601 */
   lastOrderedAt: string | null;
-}
-
-/** Display text of an ingredient amount: "300 克", "2", or "适量" when neither quantity nor unit is given. */
-export function ingredientAmount({ quantity, unit }: Ingredient): string {
-  const text = [quantity, unit].filter(Boolean).join(' ');
-  return text === '' ? '适量' : text;
 }

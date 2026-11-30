@@ -1,4 +1,4 @@
-import { ingredientAmount } from '@family-meal/shared';
+import { ingredientAmount } from '@family-meal/shared/constants';
 import type { DishDetail, Review } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import { SLOT_LABELS, errorMessage } from '../../services/format';

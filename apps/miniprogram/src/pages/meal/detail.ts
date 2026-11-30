@@ -1,4 +1,4 @@
-import { PAGE_SIZE_MAX } from '@family-meal/shared';
+import { PAGE_SIZE_MAX } from '@family-meal/shared/constants';
 import type { DishListResponse, MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import type { ApiClient } from '../../services/api';

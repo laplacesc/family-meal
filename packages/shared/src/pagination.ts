@@ -1,7 +1,5 @@
 import { z } from 'zod';
-
-export const PAGE_SIZE_DEFAULT = 20;
-export const PAGE_SIZE_MAX = 50;
+import { PAGE_SIZE_DEFAULT, PAGE_SIZE_MAX } from './constants';
 
 /** `?cursor=&limit=` on list endpoints; pass back `nextCursor` unchanged to get the following page. */
 export const pageQuerySchema = z.object({

@@ -9,12 +9,6 @@ export const mealTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 /** A calendar day `YYYY-MM-DD` in the household timezone. */
 export const mealDateSchema = z.iso.date();
 
-export const MEAL_DEFAULT_TIMES: Record<MealSlot, string> = {
-  breakfast: '07:30',
-  lunch: '12:00',
-  dinner: '18:30',
-};
-
 /** POST /meals and POST /meals/open */
 export const initiateMealBodySchema = z.object({
   date: mealDateSchema,

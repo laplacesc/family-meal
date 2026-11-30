@@ -1,4 +1,28 @@
+// Runtime values the mini program bundles, exported as `@family-meal/shared/constants`. Keep this module free of
+// zod (and of imports that pull it in): any page importing it would otherwise ship the whole validator.
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
 export type MealSlot = (typeof MEAL_SLOTS)[number];
 /** Display label for subscription-message payloads and any server-side rendering. */
 export const MEAL_SLOT_LABELS: Record<MealSlot, string> = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' };
+
+export const MEAL_DEFAULT_TIMES: Record<MealSlot, string> = {
+  breakfast: '07:30',
+  lunch: '12:00',
+  dinner: '18:30',
+};
+
+export const PAGE_SIZE_DEFAULT = 20;
+export const PAGE_SIZE_MAX = 50;
+
+/** Gallery limit per dish; the server answers a 10th image with 422 "最多 9 张图片". */
+export const DISH_MAX_IMAGES = 9;
+export const DISH_NAME_MAX = 30;
+export const DISH_DESCRIPTION_MAX = 2000;
+export const DISH_INGREDIENTS_MAX = 50;
+export const DISH_STEPS_MAX = 30;
+
+/** Display text of an ingredient amount: "300 克", "2", or "适量" when neither quantity nor unit is given. */
+export function ingredientAmount({ quantity, unit }: { quantity?: string; unit?: string }): string {
+  const text = [quantity, unit].filter(Boolean).join(' ');
+  return text === '' ? '适量' : text;
+}

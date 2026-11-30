@@ -1,4 +1,4 @@
-import { MEAL_DEFAULT_TIMES, MEAL_SLOTS } from '@family-meal/shared';
+import { MEAL_DEFAULT_TIMES, MEAL_SLOTS } from '@family-meal/shared/constants';
 import type { MealSlot, MealView } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import { SLOT_LABELS, errorMessage } from '../../services/format';
