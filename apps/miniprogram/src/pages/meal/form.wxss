@@ -1,5 +1,10 @@
+.form-card {
+  padding: 40rpx;
+}
+
 .form-title {
   font-size: 40rpx;
+  font-weight: 500;
 }
 
 .field {
@@ -8,8 +13,8 @@
   border-bottom: 1rpx solid #dde3ee;
 }
 
-.field:first-of-type {
-  margin-top: 16rpx;
+.date-field {
+  margin-top: 40rpx;
 }
 
 .field-value {
@@ -30,10 +35,10 @@
 .segment {
   flex: 1;
   text-align: center;
-  padding: 14rpx 0;
+  padding: 12rpx 0;
   border-radius: 12rpx;
   color: #6b7385;
-  font-size: 28rpx;
+  font-size: 24rpx;
 }
 
 .segment-active {
@@ -54,5 +59,5 @@
 }
 
 .submit {
-  margin-top: 48rpx;
+  margin-top: 64rpx;
 }

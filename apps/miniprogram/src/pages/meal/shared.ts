@@ -4,15 +4,15 @@ import { SLOT_LABELS } from '../../services/format';
 const statusLabels: Record<MealStatus, string> = {
   pending_claim: '待认领', open: '点单中', locked: '已截单', served: '已开饭', cancelled: '已取消', expired: '已过期',
 };
-export const itemStatusLabels: Record<OrderItemStatus, string> = {
-  submitted: '待处理', accepted: '已接受', rejected: '已拒绝', withdrawn: '已撤回', completed: '已完成', void: '已作废',
+export const itemStatusLabels: Record<OrderItemStatus, string | null> = {
+  submitted: '待处理', accepted: '已接受', rejected: '已拒绝', withdrawn: '已撤回', completed: '已完成', void: null,
 };
 
 // Render wall-clock values in the household timezone, independent of the device's timezone.
 function wallParts(instant: string | number, timezone: string): Record<string, string> {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(new Date(instant));
   return Object.fromEntries(parts.map((part): [string, string] => [part.type, part.value]));
 }
@@ -42,7 +42,7 @@ export function presentMeal(meal: MealView, timezone: string) {
     slotLabel: SLOT_LABELS[meal.slot],
     statusLabel: statusLabels[meal.status],
     timeLabel: mealTime(meal.expectedAt, timezone),
-    cookLabel: meal.cookId ? (meal.cookNickname ?? '家庭成员') : '还没有负责厨师',
+    cookLabel: meal.cookId ? `${meal.cookNickname ?? '家庭成员'}掌勺` : '厨师未定',
     dayLabel: parts.day,
     monthLabel: parts.month,
     weekdayLabel: parts.weekday,

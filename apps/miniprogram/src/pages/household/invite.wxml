@@ -1,20 +1,28 @@
+<wxs module="fmt">
+module.exports.initial = function (name) { return name ? name.substring(0, 1) : '家'; };
+</wxs>
+
 <view class="screen invite">
   <view wx:if="{{loading}}" class="muted state">正在读取邀请…</view>
 
   <block wx:elif="{{preview}}">
     <view class="inviter">
       <image wx:if="{{preview.inviter.avatarUrl}}" class="inviter-avatar" src="{{preview.inviter.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="inviter-avatar inviter-initial">{{fmt.initial(preview.inviter.nickname)}}</view>
       <view class="inviter-line">{{preview.inviter.nickname || '家人'}} 邀请你加入</view>
     </view>
 
-    <view class="plate">
-      <view class="plate-rim">
-        <view class="household-name">{{preview.household.name}}</view>
+    <view class="invite-body">
+      <view class="plate">
+        <view class="plate-rim">
+          <image class="plate-cloud" src="/pages/household/plate-cloud.svg" mode="aspectFit" aria-hidden="true" />
+          <view class="household-name">{{preview.household.name}}</view>
+        </view>
       </view>
-    </view>
 
-    <view class="muted invite-copy">加入后可以一起点菜、看菜品库和评价。</view>
-    <view wx:if="{{error}}" class="error invite-copy" role="alert">{{error}}</view>
+      <view class="muted invite-copy">加入后可以一起点菜、看菜品库和评价。</view>
+      <view wx:if="{{error}}" class="error invite-copy" role="alert">{{error}}</view>
+    </view>
 
     <view class="invite-actions">
       <button class="primary" disabled="{{joining}}" loading="{{joining}}" bindtap="join">确认加入</button>

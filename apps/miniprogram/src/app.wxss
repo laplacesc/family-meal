@@ -187,10 +187,15 @@ button.secondary[disabled] {
   color: #6b7385;
 }
 
-.pill-open,
-.pill-submitted {
+.pill-open {
   background: #e8edf7;
   color: #2b4c9b;
+}
+
+/* An order item waiting on the cook; amber like the mockup's 待处理. */
+.pill-submitted {
+  background: #fbf1df;
+  color: #a06d10;
 }
 
 .pill-pending_claim,

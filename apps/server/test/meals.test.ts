@@ -1,5 +1,7 @@
 import { ERROR_CODES } from '@family-meal/shared';
-import type { HouseholdSummary, LoginResponse, MealDetail, MealListResponse, MealView, OrderItemView, PrepList } from '@family-meal/shared';
+import type {
+  HomeSummaryResponse, HouseholdSummary, LoginResponse, MealDetail, MealListResponse, MealView, OrderItemView, PrepList,
+} from '@family-meal/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -319,5 +321,44 @@ describe('listing', () => {
     expect(second).toEqual({ meals: [expect.objectContaining({ id: past[2] })], nextCursor: null });
     const bad = await call(ctx.kid, ctx.householdId, 'GET', '/meals?cursor=bm9wZQ');
     expect(bad.statusCode).toBe(422);
+  });
+
+  it('summarizes home per caller: own rejections survive serving, others\' and other households\' stay hidden', async () => {
+    const ctx = await setup();
+    const meal = await openMeal(ctx);
+    const mine = (await addItem(ctx.mom, ctx, meal.id, ctx.soup)).json<OrderItemView>();
+    const theirs = (await addItem(ctx.kid, ctx, meal.id, ctx.soup)).json<OrderItemView>();
+    const kept = (await addItem(ctx.mom, ctx, meal.id, ctx.pork)).json<OrderItemView>();
+    await act(ctx.chef, ctx, meal.id, `items/${mine.id}/reject`, { reason: '没有番茄了' });
+    await act(ctx.chef, ctx, meal.id, `items/${theirs.id}/reject`, { reason: '汤做多了' });
+    await act(ctx.chef, ctx, meal.id, `items/${kept.id}/accept`);
+    const home = async (who: Member, householdId = ctx.householdId) => {
+      const res = await call(who, householdId, 'GET', '/meals/home');
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json<HomeSummaryResponse>();
+    };
+
+    const cooking = await home(ctx.chef);
+    expect(cooking.next).toMatchObject({ id: meal.id, dishCount: 1 });
+    expect(cooking.cooking.map(m => m.id)).toEqual([meal.id]);
+    expect(cooking.listedDishCount).toBe(2);
+    expect((await home(ctx.chef2)).cooking).toEqual([]);
+
+    await act(ctx.chef, ctx, meal.id, 'lock');
+    await act(ctx.chef, ctx, meal.id, 'serve');
+    const served = await home(ctx.mom);
+    expect(served.next).toBeNull();
+    expect(served.cooking).toEqual([]);
+    expect(served.rejected).toEqual([{
+      id: mine.id, dishName: '番茄蛋汤', rejectReason: '没有番茄了', meal: expect.objectContaining({ id: meal.id, status: 'served' }),
+    }]);
+    expect((await home(ctx.kid)).rejected.map(r => r.id)).toEqual([theirs.id]);
+
+    const stranger = await login();
+    const other = (await app.inject({
+      method: 'POST', url: '/households', payload: { name: '别人家' }, headers: { authorization: `Bearer ${stranger.token}` },
+    })).json<HouseholdSummary>();
+    expect(await home(stranger, other.id)).toEqual({ next: null, cooking: [], rejected: [], listedDishCount: 0 });
+    expect((await call(stranger, ctx.householdId, 'GET', '/meals/home')).statusCode).toBe(404);
   });
 });

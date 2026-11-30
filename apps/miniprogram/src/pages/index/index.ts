@@ -1,4 +1,5 @@
 import type {
+  HomeSummaryResponse,
   HouseholdSummary,
   HouseholdMember,
   InvitePreview,
@@ -7,6 +8,7 @@ import type {
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
 import { uploadImage } from '../dish/upload';
+import { presentHome, type HomeSummary } from './summary';
 
 const app = () => getApp<AppGlobal>();
 
@@ -14,8 +16,6 @@ function datasetId(event: WechatMiniprogram.BaseEvent): string | undefined {
   const { id } = event.currentTarget.dataset;
   return typeof id === 'string' && id !== '' ? id : undefined;
 }
-
-
 
 type Busy =
   | 'login'
@@ -55,9 +55,16 @@ interface PageData {
   previewToken: string;
   invitePreview: InvitePreview | null;
   selfId: string;
+  /** Highlights for `summaryHouseholdId`; null while loading or after a failure. */
+  summary: HomeSummary | null;
+  summaryHouseholdId: string;
+  summaryError: string;
 }
 
 Page({
+  /** Bumped by every summary load; an answer commits only if no later load has started since. */
+  summaryRequest: 0,
+
   data: {
     loading: true,
     savingProfile: false,
@@ -79,6 +86,9 @@ Page({
     previewToken: '',
     invitePreview: null,
     selfId: '',
+    summary: null,
+    summaryHouseholdId: '',
+    summaryError: '',
   } as PageData,
 
   onLoad() {
@@ -91,6 +101,7 @@ Page({
     // Members can change in another page; keep the roster fresh without a full-screen reload.
     if (app().session.token !== null && this.data.current !== null) {
       void this.loadMembers(this.data.current.id);
+      void this.loadSummary(this.data.current);
     }
   },
 
@@ -157,7 +168,38 @@ Page({
       householdIndex: current ? households.findIndex((h) => h.id === current.id) : 0,
       current,
     });
+    // The summary is extra; it starts with the members but never holds the full-screen load.
+    void this.loadSummary(current);
     await this.loadMembers(current?.id ?? null);
+  },
+
+  /**
+   * One bounded `GET /meals/home` for the session's household (callers point the session at `household` first).
+   * Each load takes a fresh request id; an answer commits only if it is still the latest load (same household
+   * refreshed, A→B→A) and the page and session still show the household it was fetched for.
+   */
+  async loadSummary(household: HouseholdSummary | null) {
+    this.summaryRequest += 1;
+    const request = this.summaryRequest;
+    const stale = () =>
+      request !== this.summaryRequest || this.data.current?.id !== household?.id || app().session.householdId !== household?.id;
+    if (household === null) {
+      this.setData({ summary: null, summaryHouseholdId: '', summaryError: '' });
+      return;
+    }
+    if (this.data.summaryHouseholdId !== household.id) {
+      this.setData({ summary: null, summaryHouseholdId: household.id, summaryError: '' });
+    }
+    // `X-Household-Id` is read from the session when the request is sent; never ask for another household's summary.
+    if (stale()) return;
+    try {
+      const body = await app().api.request<HomeSummaryResponse>({ path: '/meals/home' });
+      if (stale()) return;
+      this.setData({ summary: presentHome(body, household.timezone), summaryError: '' });
+    } catch (error) {
+      if (stale()) return;
+      this.setData({ summary: null, summaryError: errorMessage(error, '餐次摘要加载失败') });
+    }
   },
 
   async loadMembers(householdId: string | null) {
@@ -259,6 +301,7 @@ Page({
     try {
       app().session.setHouseholdId(target.id);
       this.setData({ current: target, householdIndex: index, inviteToken: '' });
+      void this.loadSummary(target);
       await this.loadMembers(target.id);
     } catch (error) {
       this.setData({ error: errorMessage(error) });
@@ -444,5 +487,12 @@ Page({
 
   goMeals() {
     wx.navigateTo({ url: '/pages/meal/list' });
+  },
+
+  openMeal(event: WechatMiniprogram.BaseEvent) {
+    const id = datasetId(event);
+    const current = this.data.current;
+    if (id === undefined || current === null) return;
+    wx.navigateTo({ url: `/pages/meal/detail?id=${encodeURIComponent(id)}&householdId=${encodeURIComponent(current.id)}` });
   },
 });

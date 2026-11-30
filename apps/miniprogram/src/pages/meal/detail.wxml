@@ -16,7 +16,9 @@
           <text class="meal-slot">{{meal.slotLabel}}</text>
           <text class="pill pill-{{meal.status}}">{{meal.statusLabel}}</text>
         </view>
-        <view class="muted">预计 {{meal.timeLabel}} 开饭 · {{meal.cookLabel}}</view>
+        <view wx:if="{{meal.status === 'served'}}" class="muted">原定 {{meal.timeLabel}} · {{meal.cookLabel}}</view>
+        <view wx:elif="{{meal.status === 'cancelled' || meal.status === 'expired'}}" class="muted">未成餐</view>
+        <view wx:else class="muted">预计 {{meal.timeLabel}} 开饭 · {{meal.cookLabel}}</view>
         <view class="muted">{{householdName}}</view>
       </view>
     </view>
@@ -33,7 +35,7 @@
     <view class="card">
       <view class="section-head">
         <text class="title">已点的菜</text>
-        <text wx:if="{{items.length}}" class="muted">{{items.length}} 道</text>
+        <text class="muted">共 {{items.length}} 道</text>
       </view>
       <view wx:if="{{!items.length}}" class="muted">还没有人点菜。</view>
       <view wx:for="{{items}}" wx:key="id" class="item-row">
@@ -43,18 +45,18 @@
             <view wx:else class="bowl-empty"></view>
           </view>
           <view class="item-body">
-            <view class="row">
-              <text class="item-name">{{item.dishName}}</text>
-              <text class="pill pill-{{item.status}}">{{item.statusLabel}}</text>
+            <text class="item-name">{{item.dishName}}</text>
+            <view wx:if="{{item.note}}" class="muted item-note">备注：{{item.note}}</view>
+            <view class="item-meta">
+              <text class="muted">{{item.ordererNickname}}</text>
+              <block wx:if="{{item.statusLabel}}"><text class="muted">·</text><text class="pill pill-{{item.status}}">{{item.statusLabel}}</text></block>
             </view>
-            <view wx:if="{{item.note}}" class="muted">备注：{{item.note}}</view>
-            <view class="muted">{{item.ordererNickname}} 点的</view>
             <view wx:if="{{item.rejectReason}}" class="error">{{item.rejectReason}}</view>
           </view>
         </navigator>
         <view class="item-actions">
           <button wx:if="{{isCook && meal.status === 'open' && (item.status === 'submitted' || item.status === 'rejected')}}" class="secondary mini" size="mini" disabled="{{busy}}" data-action="accept" data-id="{{item.id}}" bindtap="itemAction">接受</button>
-          <button wx:if="{{isCook && meal.status === 'open' && (item.status === 'submitted' || item.status === 'accepted')}}" class="secondary mini" size="mini" disabled="{{busy}}" data-action="reject" data-id="{{item.id}}" bindtap="itemAction">拒绝</button>
+          <button wx:if="{{isCook && meal.status === 'open' && (item.status === 'submitted' || item.status === 'accepted')}}" class="secondary mini reject" size="mini" disabled="{{busy}}" data-action="reject" data-id="{{item.id}}" bindtap="itemAction">拒绝</button>
           <button wx:if="{{item.ordererId === userId && (item.status === 'submitted' || item.status === 'accepted' || item.status === 'rejected') && (meal.status === 'pending_claim' || meal.status === 'open')}}" class="secondary mini" size="mini" disabled="{{busy}}" data-action="withdraw" data-id="{{item.id}}" bindtap="itemAction">撤回</button>
           <navigator wx:if="{{item.ordererId === userId && item.status === 'completed'}}" class="secondary mini" hover-class="none" url="/pages/review/form?mealId={{mealId}}&itemId={{item.id}}">评价</navigator>
         </view>
@@ -62,32 +64,32 @@
     </view>
 
     <view wx:if="{{isCook && prep}}" class="card">
-      <view class="title">备餐清单</view>
-      <view wx:for="{{prep.lines}}" wx:key="dishId" class="prep-row">
-        <view class="row">
-          <text class="item-name">{{item.dishName}}</text>
-          <text class="portions">× {{item.portions}}</text>
-        </view>
-        <view wx:for="{{item.orders}}" wx:for-item="order" wx:key="ordererId" class="muted">
-          {{order.ordererNickname}}{{order.note ? '（' + order.note + '）' : ''}}
+      <view class="section-head">
+        <text class="title">备餐清单</text>
+        <text class="prep-badge">掌勺专属</text>
+      </view>
+      <view wx:if="{{prep.lines.length}}" class="prep-list">
+        <view wx:for="{{prep.lines}}" wx:key="dishId" class="prep-row">
+          <text class="prep-dish">{{item.dishName}} <text class="portions">× {{item.portions}}</text></text>
+          <text class="muted prep-orders">{{item.orderSummary}}</text>
         </view>
       </view>
     </view>
 
     <view wx:if="{{isCook || canClaim || canManage}}" class="card">
       <view class="title">管理</view>
-      <button wx:if="{{canClaim}}" class="primary" disabled="{{busy}}" data-action="claim" bindtap="mealAction">我来当厨师</button>
+      <button wx:if="{{canClaim && !timePickerAction}}" class="primary" disabled="{{busy}}" data-action="claim" bindtap="openTimePicker">我来当厨师</button>
       <button wx:if="{{isCook && meal.status === 'open'}}" class="primary" disabled="{{busy}}" data-action="lock" bindtap="mealAction">截单</button>
       <button wx:if="{{canServe}}" class="primary" disabled="{{busy}}" data-action="serve" bindtap="mealAction">开饭</button>
       <button wx:if="{{isCook && meal.status === 'locked'}}" class="secondary" disabled="{{busy}}" data-action="unlock" bindtap="mealAction">重新开放</button>
-      <button wx:if="{{isCook && (meal.status === 'open' || meal.status === 'locked')}}" class="secondary" disabled="{{busy}}" bindtap="openTimePicker">修改开饭时间</button>
-      <view wx:if="{{showTimePicker}}" class="time-edit">
-        <picker mode="time" value="{{pickedTime}}" bindchange="onTimePick">
+      <button wx:if="{{isCook && (meal.status === 'open' || meal.status === 'locked') && !timePickerAction}}" class="secondary" disabled="{{busy}}" data-action="change" bindtap="openTimePicker">修改开饭时间</button>
+      <view wx:if="{{timePickerAction}}" class="time-edit">
+        <picker mode="time" value="{{pickedTime}}" disabled="{{busy}}" bindchange="onTimePick">
           <view class="row time-field"><text>开饭时间</text><text>{{pickedTime}} ›</text></view>
         </picker>
         <view class="pair">
           <button class="secondary" disabled="{{busy}}" bindtap="cancelTimePicker">取消</button>
-          <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="changeTime">保存时间</button>
+          <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="confirmTimePicker">{{timePickerAction === 'claim' ? '确认认领' : '保存时间'}}</button>
         </view>
       </view>
       <button wx:if="{{canManage}}" class="danger" disabled="{{busy}}" data-action="withdraw" bindtap="mealAction">撤回整餐</button>

@@ -103,3 +103,29 @@ export interface MealListResponse extends Page {
    */
   meals: MealView[];
 }
+
+/** A rejected order of the caller's, with the meal it belonged to. */
+export interface HomeRejectedItem {
+  id: string;
+  dishName: string;
+  rejectReason: string | null;
+  meal: MealView;
+}
+
+/**
+ * GET /meals/home: what the home screen highlights for the caller, since subscription messages may not
+ * arrive (design.md, risks). Every list is bounded by the server.
+ */
+export interface HomeSummaryResponse {
+  /** The earliest non-terminal meal, with the number of distinct dishes currently ordered (submitted/accepted). */
+  next: (MealView & { dishCount: number }) | null;
+  /** Non-terminal meals the caller cooks, ascending by expected time; at most `HOME_LIST_LIMIT`. */
+  cooking: MealView[];
+  /**
+   * The caller's rejected items on meals expected within the last `HOME_REJECTED_WINDOW_DAYS` days or later,
+   * served ones included; cancelled and expired meals are left out. Newest meal first, at most `HOME_LIST_LIMIT`.
+   */
+  rejected: HomeRejectedItem[];
+  /** Published, listed dishes: the menu every member can order from, the same number for everyone. */
+  listedDishCount: number;
+}

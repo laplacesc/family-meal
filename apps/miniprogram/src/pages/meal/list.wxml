@@ -29,7 +29,7 @@
       <text class="pill pill-{{item.status}}">{{item.statusLabel}}</text>
     </navigator>
 
-    <view class="group-name">历史餐次</view>
+    <view class="group-name group-past">历史餐次</view>
     <view wx:if="{{!history.length}}" class="card muted">还没有历史餐次。</view>
     <navigator wx:for="{{history}}" wx:key="id" class="meal meal-past" hover-class="meal-pressed" url="/pages/meal/detail?id={{item.id}}&householdId={{householdId}}">
       <view class="date-block">
@@ -38,7 +38,8 @@
       </view>
       <view class="meal-body">
         <view class="meal-slot">{{item.slotLabel}}</view>
-        <view class="muted">预计 {{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
+        <view wx:if="{{item.status === 'served'}}" class="muted">原定 {{item.timeLabel}} · {{item.cookLabel}}</view>
+        <view wx:else class="muted">未成餐</view>
       </view>
       <text class="pill pill-{{item.status}}">{{item.statusLabel}}</text>
     </navigator>

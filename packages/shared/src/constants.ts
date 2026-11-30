@@ -14,6 +14,10 @@ export const MEAL_DEFAULT_TIMES: Record<MealSlot, string> = {
 export const PAGE_SIZE_DEFAULT = 20;
 export const PAGE_SIZE_MAX = 50;
 
+/** Bounds of the home screen highlights (GET /meals/home). */
+export const HOME_REJECTED_WINDOW_DAYS = 7;
+export const HOME_LIST_LIMIT = 10;
+
 /** Gallery limit per dish; the server answers a 10th image with 422 "最多 9 张图片". */
 export const DISH_MAX_IMAGES = 9;
 export const DISH_NAME_MAX = 30;

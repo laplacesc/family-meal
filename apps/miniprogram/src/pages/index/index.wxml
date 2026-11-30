@@ -62,13 +62,64 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
 
       <view class="entries">
         <view class="entry entry-meals" hover-class="entry-pressed" bindtap="goMeals">
+          <view class="entry-top">
+            <text class="entry-chip">{{summary.next ? summary.next.cookLabel : '下一顿饭'}}</text>
+            <text class="entry-arrow" aria-hidden="true">›</text>
+          </view>
           <view class="entry-title">餐次与点单</view>
-          <view class="entry-sub">约饭、点菜、开饭</view>
+          <view class="entry-foot">
+            <block wx:if="{{summary.next}}">
+              <view class="entry-line"><text class="entry-dot" aria-hidden="true"></text>{{summary.next.whenLabel}}</view>
+              <view class="entry-sub">已点 {{summary.next.dishCount}} 道菜</view>
+            </block>
+            <view wx:elif="{{summaryError}}" class="entry-sub">{{summaryError}}</view>
+            <view wx:elif="{{summary}}" class="entry-sub">还没有安排，去发起一顿</view>
+            <view wx:else class="entry-sub">正在读取…</view>
+          </view>
           <view class="entry-rim"></view>
         </view>
         <view class="entry entry-dishes" hover-class="entry-pressed" bindtap="goDishes">
+          <view class="entry-top">
+            <text class="entry-chip">家常菜谱</text>
+            <text class="entry-arrow" aria-hidden="true">›</text>
+          </view>
           <view class="entry-title">菜品库</view>
-          <view class="entry-sub">家里会做的菜</view>
+          <view class="entry-foot entry-row">
+            <text wx:if="{{summary}}" class="entry-count">{{summary.dishCount}} 道菜</text>
+            <text wx:else class="entry-sub">家里会做的菜</text>
+            <view class="entry-bowl" aria-hidden="true">
+              <image class="entry-bowl-icon" src="/pages/index/bowl.svg" />
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{summary.cooking.length}}" class="card highlight">
+        <view class="section-head">
+          <text class="section-name">我负责的餐次</text>
+          <text class="count-pill">{{summary.cooking.length}}</text>
+        </view>
+        <view wx:for="{{summary.cooking}}" wx:key="id" class="highlight-row" hover-class="row-pressed" data-id="{{item.id}}" bindtap="openMeal">
+          <view class="highlight-main">
+            <view class="highlight-title">{{item.title}}</view>
+          </view>
+          <text class="pill pill-{{item.status}}">{{item.statusLabel}}</text>
+          <text class="row-arrow" aria-hidden="true">›</text>
+        </view>
+      </view>
+
+      <view wx:if="{{summary.rejected.length}}" class="card highlight">
+        <view class="section-head">
+          <text class="section-name">我的被拒单</text>
+          <text class="count-pill count-pill-danger">{{summary.rejected.length}}</text>
+        </view>
+        <view wx:for="{{summary.rejected}}" wx:key="id" class="highlight-row" hover-class="row-pressed" data-id="{{item.mealId}}" bindtap="openMeal">
+          <view class="highlight-main">
+            <view class="highlight-title">{{item.dishName}}</view>
+            <view class="highlight-meta">{{item.mealLabel}}</view>
+            <view wx:if="{{item.reason}}" class="reject-reason">拒绝理由：{{item.reason}}</view>
+          </view>
+          <text class="row-arrow" aria-hidden="true">›</text>
         </view>
       </view>
 
@@ -99,7 +150,9 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
         <view class="title">邀请家人</view>
         <view class="muted">分享邀请卡片给家人，7 天内有效，可多人使用。</view>
         <view class="pair">
-          <button class="primary" open-type="share" disabled="{{sharing}}">分享邀请卡片</button>
+          <button class="primary" open-type="share" disabled="{{sharing}}">
+            <image class="pair-icon" src="/pages/index/share.svg" aria-hidden="true" />分享邀请卡片
+          </button>
           <button wx:if="{{!inviteToken}}" class="secondary" disabled="{{sharing}}" loading="{{sharing}}" bindtap="prepareInvite">生成邀请码</button>
         </view>
         <view wx:if="{{inviteToken}}" class="invite-code">

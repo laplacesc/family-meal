@@ -1,11 +1,10 @@
 import { ingredientAmount } from '@family-meal/shared/constants';
 import type { DishDetail, Review } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { SLOT_LABELS, errorMessage } from '../../services/format';
+import { SLOT_LABELS, errorMessage, formatDate } from '../../services/format';
 import {
   DISH_STATUS_TEXT,
-  formatDate,
-  ratingText,
+  ratingSummary,
   revisionStatusText,
   stars,
 } from './model';
@@ -61,8 +60,8 @@ Page({
     gallery: [] as GalleryImage[],
     ingredients: [] as IngredientView[],
     steps: [] as StepView[],
-    rating: '',
-    rated: false,
+    rating: ratingSummary(null),
+    ratingStars: '',
     reviews: [] as ReviewView[],
     listing: 'listed' as 'listed' | 'unlisted',
     listingBusy: false,
@@ -125,8 +124,8 @@ Page({
         text: step.text,
         imageUrl: step.image?.url ?? null,
       })),
-      rating: ratingText(detail.rating),
-      rated: detail.rating !== null,
+      rating: ratingSummary(detail.rating),
+      ratingStars: detail.rating ? stars(detail.rating.average) : '',
       reviews: reviews.map((review) => this.toReview(review)),
       listing: detail.status === 'unlisted' ? 'unlisted' : 'listed',
     });

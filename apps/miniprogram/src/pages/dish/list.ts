@@ -1,25 +1,25 @@
-import type { DishListResponse, DishSummary } from '@family-meal/shared';
+import type { DishListResponse, DishStatus, DishSummary } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import type { ListSnapshot } from '../../services/changes';
 import { errorMessage } from '../../services/format';
 import {
   DISH_SORT_OPTIONS,
   DISH_STATUS_TEXT,
-  formatDateTime,
-  ratingText,
+  orderRecencyFormatter,
+  ratingSummary,
   revisionStatusText,
   type DishSort,
+  type RatingSummary,
 } from './model';
 
 interface DishCard {
   id: string;
   name: string;
   coverUrl: string | null;
-  rating: string;
-  /** Whether the dish has any reviews; unrated dishes skip the star. */
-  rated: boolean;
+  rating: RatingSummary;
   lastOrdered: string;
   badge: string;
+  badgeStatus: Exclude<DishStatus, 'listed'> | null;
 }
 
 type TapEvent = WechatMiniprogram.BaseEvent<Record<string, unknown>, Record<string, string>>;
@@ -30,10 +30,11 @@ Page({
     ready: false,
     error: '',
     query: '',
-    sort: 'newest' as DishSort,
+    sort: DISH_SORT_OPTIONS[0].value as DishSort,
     sortOptions: DISH_SORT_OPTIONS,
     dishes: [] as DishCard[],
     isCook: false,
+    timezone: '',
     nextCursor: null as string | null,
     loadingMore: false,
     moreError: '',
@@ -82,11 +83,14 @@ Page({
         getApp<AppGlobal>().api.request<DishListResponse>({ path }),
       ]);
       if (this.listPath() !== path) return; // superseded by a newer search or sort
+      if (!household) throw new Error('请先从首页选择一个家庭');
+      const dishes = this.toCards(page.dishes, household.timezone);
       this.loaded = snapshot;
       this.setData({
         ready: true,
-        isCook: household?.isCook ?? false,
-        dishes: page.dishes.map((dish) => this.toCard(dish)),
+        isCook: household.isCook,
+        timezone: household.timezone,
+        dishes,
         nextCursor: page.nextCursor,
         moreError: '',
       });
@@ -111,7 +115,7 @@ Page({
       });
       if (this.data.nextCursor !== cursor || this.listPath() !== path) return;
       this.setData({
-        dishes: [...this.data.dishes, ...page.dishes.map((dish) => this.toCard(dish))],
+        dishes: [...this.data.dishes, ...this.toCards(page.dishes, this.data.timezone)],
         nextCursor: page.nextCursor,
       });
     } catch (error) {
@@ -129,19 +133,23 @@ Page({
     return `/dishes?${params.join('&')}`;
   },
 
-  toCard(dish: DishSummary): DishCard {
-    let badge = '';
-    if (dish.status === 'listed' && dish.revisionStatus) badge = revisionStatusText(dish.revisionStatus);
-    else if (dish.status !== 'listed') badge = DISH_STATUS_TEXT[dish.status];
-    return {
-      id: dish.id,
-      name: dish.name,
-      coverUrl: dish.cover?.url ?? null,
-      rating: ratingText(dish.rating),
-      rated: dish.rating !== null,
-      lastOrdered: dish.lastOrderedAt ? `最近点单 ${formatDateTime(dish.lastOrderedAt)}` : '',
-      badge,
-    };
+  toCards(dishes: DishSummary[], timezone: string): DishCard[] {
+    const orderRecency = orderRecencyFormatter(timezone);
+    return dishes.map((dish) => {
+      const badgeStatus = dish.status === 'listed' ? dish.revisionStatus : dish.status;
+      const badge = dish.status === 'listed' && dish.revisionStatus
+        ? revisionStatusText(dish.revisionStatus)
+        : dish.status !== 'listed' ? DISH_STATUS_TEXT[dish.status] : '';
+      return {
+        id: dish.id,
+        name: dish.name,
+        coverUrl: dish.cover?.url ?? null,
+        rating: ratingSummary(dish.rating),
+        lastOrdered: orderRecency(dish.lastOrderedAt),
+        badge,
+        badgeStatus,
+      };
+    });
   },
 
   onQueryInput(event: WechatMiniprogram.Input) {

@@ -1,9 +1,9 @@
 import type { MealDetail, Review, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { SLOT_LABELS, errorMessage } from '../../services/format';
+import { SLOT_LABELS, errorMessage, formatDate } from '../../services/format';
 
-/** One word per star count, shown under the star row. */
-const ratingLabels = ['不合口味', '一般', '还不错', '好吃', '特别好吃'];
+/** One word per star count, shown beside the star row. */
+const ratingLabels = ['一般', '还行', '不错', '好吃', '绝了'];
 
 Page({
   data: {
@@ -57,7 +57,7 @@ Page({
         : null;
       this.setData({
         ready: true, householdId, dishName: item.dishName, coverUrl: item.coverUrl ?? '',
-        mealDate: meal.date, slotLabel: SLOT_LABELS[meal.slot],
+        mealDate: formatDate(meal.date), slotLabel: SLOT_LABELS[meal.slot],
         ratingIndex: (own?.rating ?? 5) - 1, text: own?.text ?? '',
         editing: own !== null, reviewId: own?.id ?? '',
       });

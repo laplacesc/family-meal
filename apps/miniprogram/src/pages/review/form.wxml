@@ -12,27 +12,36 @@
         <view wx:else class="bowl-empty"></view>
       </view>
       <view class="dish-name">{{dishName}}</view>
-      <view class="muted">{{mealDate}} {{slotLabel}}</view>
+      <view class="muted dish-meta">{{mealDate}} {{slotLabel}}</view>
     </view>
 
     <view class="card">
-      <view class="title">{{editing ? '修改评分' : '评分'}}</view>
-      <view class="star-row">
-        <text
-          wx:for="{{ratingLabels}}"
-          wx:key="*this"
-          class="star {{index <= ratingIndex ? 'star-on' : ''}}"
-          data-index="{{index}}"
-          bindtap="setRating"
-        >★</text>
+      <view class="title rate-title">{{editing ? '修改评分' : '评分'}}</view>
+      <view class="rating-row">
+        <view class="star-row">
+          <view
+            wx:for="{{ratingLabels}}"
+            wx:key="*this"
+            class="star {{index <= ratingIndex ? 'star-on' : ''}}"
+            aria-role="button"
+            aria-label="{{index + 1}}星"
+            data-index="{{index}}"
+            bindtap="setRating"
+          >{{index <= ratingIndex ? '★' : '☆'}}</view>
+        </view>
+        <text class="rating-word">{{ratingLabels[ratingIndex]}}</text>
       </view>
-      <view class="rating-word">{{ratingLabels[ratingIndex]}}</view>
 
-      <textarea class="review-text" value="{{text}}" maxlength="500" placeholder="这道菜怎么样？（可选）" disabled="{{busy}}" bindinput="setText" />
-      <view class="muted count">{{text.length}}/500</view>
+      <view class="review-box">
+        <textarea class="review-text" value="{{text}}" maxlength="500" placeholder="这道菜怎么样？（可选）" placeholder-class="review-placeholder" disabled="{{busy}}" bindinput="setText" />
+        <view class="muted count">{{text.length}}/500</view>
+      </view>
       <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
-      <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{editing ? '保存修改' : '提交评价'}}</button>
     </view>
-    <button wx:if="{{editing}}" class="danger" disabled="{{busy}}" bindtap="remove">删除评价</button>
+
+    <view class="actions">
+      <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{editing ? '保存修改' : '提交评价'}}</button>
+      <view wx:if="{{editing}}" class="delete-link {{busy ? 'delete-link-busy' : ''}}" aria-role="button" bindtap="remove">删除评价</view>
+    </view>
   </block>
 </view>

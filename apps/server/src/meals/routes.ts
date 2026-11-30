@@ -1,13 +1,14 @@
 import {
-  ERROR_CODES, MEAL_DEFAULT_TIMES, addOrderItemBodySchema, cancelMealBodySchema,
+  ERROR_CODES, HOME_LIST_LIMIT, HOME_REJECTED_WINDOW_DAYS, MEAL_DEFAULT_TIMES, addOrderItemBodySchema, cancelMealBodySchema,
   changeMealTimeBodySchema, claimMealBodySchema, initiateMealBodySchema, mealListQuerySchema, rejectOrderItemBodySchema,
 } from '@family-meal/shared';
-import type { MealListResponse, MealStatus, PrepLine, PrepList } from '@family-meal/shared';
-import { and, asc, eq, gt, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm';
+import type { HomeSummaryResponse, MealListResponse, MealStatus, PrepLine, PrepList } from '@family-meal/shared';
+import { and, asc, count, countDistinct, desc, eq, gt, gte, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
-import { dishes } from '../dishes/schema';
+import { users } from '../db/schema';
+import { dishes, dishRevisions } from '../dishes/schema';
 import { AppError } from '../errors';
 import { notFound } from '../households/access';
 import type { Access } from '../households/access';
@@ -22,7 +23,7 @@ import { notifyMeal, ordererIds } from './notifications';
 import {
   ACTIVE_MEAL_STATUSES, COOKING_STATUSES, DECIDABLE_ITEM_STATUSES, itemKey, lockMealHousehold,
   mealConflict, mealItemsKey, mealKey, moveItems, readMealView, requireFuture, requireMealCook,
-  resolveMealTime, selectItems, selectMeal, selectMealViews, voidItems,
+  resolveMealTime, selectItems, selectMeal, selectMealViews, viewMeal, voidItems,
 } from './queries';
 import type { MealRow } from './queries';
 import { meals, orderItems } from './schema';
@@ -179,6 +180,48 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
       nextCursor: history.length > limit && last ? encodeCursor([last.expectedAt, last.id]) : null,
     };
     return response;
+  });
+
+  /** Bounded per-caller highlights for the home screen; one snapshot, no history scan. */
+  app.get('/meals/home', secured, async (request): Promise<HomeSummaryResponse> => {
+    const { householdId } = request.household;
+    const userId = request.user.id;
+    const since = new Date(now().getTime() - HOME_REJECTED_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    const upcoming = [asc(meals.expectedAt), asc(meals.id)];
+    const active = inArray(meals.status, ACTIVE_MEAL_STATUSES);
+    return db.transaction(async tx => {
+      const [first] = await selectMealViews(tx, householdId, active, upcoming, 1);
+      const cooking = await selectMealViews(tx, householdId, and(active, eq(meals.cookId, userId)), upcoming, HOME_LIST_LIMIT);
+      const [ordered] = first
+        ? await tx.select({ value: countDistinct(orderItems.dishId) }).from(orderItems)
+          .where(and(mealItemsKey(householdId, first.id), inArray(orderItems.status, EFFECTIVE_ITEMS)))
+        : [];
+      // Rejection is only possible while a meal is open; cancelling keeps it `rejected`, so drop those meals here.
+      const rejected = await tx.select({
+        id: orderItems.id, dishName: dishRevisions.name, rejectReason: orderItems.rejectReason, meal: meals, cookNickname: users.nickname,
+      }).from(orderItems)
+        .innerJoin(meals, and(eq(meals.householdId, orderItems.householdId), eq(meals.id, orderItems.mealId)))
+        .innerJoin(dishes, and(eq(dishes.householdId, orderItems.householdId), eq(dishes.id, orderItems.dishId)))
+        .innerJoin(dishRevisions, and(eq(dishRevisions.householdId, dishes.householdId), eq(dishRevisions.id, dishes.publishedRevisionId)))
+        .leftJoin(users, eq(users.id, meals.cookId))
+        .where(and(
+          eq(meals.householdId, householdId), gte(meals.expectedAt, since), notInArray(meals.status, CLOSED_SLOT_STATUSES),
+          eq(orderItems.ordererId, userId), eq(orderItems.status, 'rejected'),
+        ))
+        .orderBy(desc(meals.expectedAt), asc(orderItems.createdAt), asc(orderItems.id))
+        .limit(HOME_LIST_LIMIT);
+      const [listed] = await tx.select({ value: count() }).from(dishes).where(and(
+        eq(dishes.householdId, householdId), eq(dishes.listing, 'listed'), isNotNull(dishes.publishedRevisionId),
+      ));
+      return {
+        next: first ? { ...first, dishCount: ordered?.value ?? 0 } : null,
+        cooking,
+        rejected: rejected.map(row => ({
+          id: row.id, dishName: row.dishName, rejectReason: row.rejectReason, meal: viewMeal(row.meal, row.cookNickname),
+        })),
+        listedDishCount: listed?.value ?? 0,
+      };
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' });
   });
 
   app.get('/meals/:id', secured, async request => {

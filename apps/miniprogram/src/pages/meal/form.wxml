@@ -4,11 +4,11 @@
     <view class="error" role="alert">{{error}}</view>
     <button class="secondary" bindtap="load">重新加载</button>
   </view>
-  <view wx:else class="card">
+  <view wx:else class="card form-card">
     <view class="title form-title">{{opening ? '开放点单' : '发起餐次'}}</view>
     <view class="muted">{{householdName}} · {{opening ? '你将负责这顿饭' : '发起后，家人就可以点菜'}}</view>
 
-    <picker class="field" mode="date" value="{{date}}" start="{{minDate}}" disabled="{{busy}}" bindchange="setDate">
+    <picker class="field date-field" mode="date" value="{{date}}" start="{{minDate}}" disabled="{{busy}}" bindchange="setDate">
       <view class="row"><text>日期</text><text class="field-value">{{date}} ›</text></view>
     </picker>
 

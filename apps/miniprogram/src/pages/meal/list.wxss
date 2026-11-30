@@ -5,13 +5,34 @@
 
 .pair navigator {
   flex: 1;
+  height: 88rpx;
   font-size: 28rpx;
 }
 
 .group-name {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
   margin: 40rpx 40rpx 4rpx;
   font-size: 30rpx;
   font-weight: 600;
+  color: #2b4c9b;
+}
+
+.group-name::before {
+  content: '';
+  width: 8rpx;
+  height: 28rpx;
+  border-radius: 6rpx;
+  background: #2b4c9b;
+}
+
+.group-past {
+  color: #4a5266;
+}
+
+.group-past::before {
+  background: #8b94a8;
 }
 
 .meal {

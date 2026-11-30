@@ -79,14 +79,14 @@
 .entry {
   position: relative;
   flex: 1;
-  min-height: 200rpx;
-  padding: 28rpx;
+  min-width: 0;
+  height: 248rpx;
+  padding: 32rpx;
   border-radius: 24rpx;
   box-sizing: border-box;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
 }
 
 .entry-meals {
@@ -103,19 +103,108 @@
   opacity: 0.85;
 }
 
+.entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+
+.entry-chip {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.entry-dishes .entry-chip {
+  background: #f4f6fa;
+  color: #6b7385;
+}
+
+.entry-arrow {
+  flex-shrink: 0;
+  font-size: 36rpx;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.entry-dishes .entry-arrow {
+  color: #6b7385;
+}
+
 .entry-title {
-  font-size: 34rpx;
+  margin-top: 16rpx;
+  font-size: 32rpx;
   font-weight: 600;
 }
 
-.entry-sub {
+.entry-foot {
+  position: relative;
+  z-index: 1;
+  margin-top: auto;
+}
+
+.entry-line {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
   font-size: 24rpx;
+}
+
+.entry-dot {
+  width: 12rpx;
+  height: 12rpx;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.entry-sub {
+  margin-top: 4rpx;
+  font-size: 22rpx;
   opacity: 0.8;
 }
 
 .entry-dishes .entry-sub {
   color: #6b7385;
   opacity: 1;
+}
+
+.entry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+
+.entry-count {
+  font-size: 24rpx;
+  font-weight: 500;
+  color: #2b4c9b;
+}
+
+/* Miniature cobalt-rimmed porcelain bowl, as on home.html. */
+.entry-bowl {
+  width: 48rpx;
+  height: 48rpx;
+  flex-shrink: 0;
+  border: 4rpx solid #2b4c9b;
+  border-radius: 50%;
+  background: #f4f6fa;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entry-bowl-icon {
+  width: 28rpx;
+  height: 28rpx;
 }
 
 /* A faint porcelain rim in the corner of the cobalt tile. */
@@ -128,6 +217,53 @@
   border-radius: 50%;
   border: 4rpx solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 0 0 16rpx rgba(255, 255, 255, 0.06);
+}
+
+/* Home highlights: meals I cook and my rejected orders */
+.highlight-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 24rpx 0;
+  border-top: 1rpx solid #dde3ee;
+}
+
+.row-pressed {
+  opacity: 0.7;
+}
+
+.highlight-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.highlight-title {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.highlight-meta {
+  margin-top: 4rpx;
+  font-size: 24rpx;
+  color: #6b7385;
+}
+
+.reject-reason {
+  margin-top: 8rpx;
+  font-size: 24rpx;
+  color: #b8432f;
+  word-break: break-all;
+}
+
+.row-arrow {
+  flex-shrink: 0;
+  font-size: 36rpx;
+  color: #8b94a8;
+}
+
+.count-pill-danger {
+  background: #fbeaea;
+  color: #b8432f;
 }
 
 /* Members */
@@ -246,7 +382,24 @@
 
 .pair button {
   flex: 1;
-  font-size: 28rpx;
+  height: 88rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  font-size: 24rpx;
+  border-radius: 16rpx;
+}
+
+.pair .secondary {
+  border-color: #dde3ee;
+  color: #1a2233;
+}
+
+.pair-icon {
+  width: 32rpx;
+  height: 32rpx;
+  flex-shrink: 0;
 }
 
 .invite-code {

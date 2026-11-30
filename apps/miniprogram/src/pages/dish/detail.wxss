@@ -19,8 +19,8 @@
 }
 
 .hero-bowl {
-  width: 520rpx;
-  height: 520rpx;
+  width: 416rpx;
+  height: 416rpx;
   border-width: 8rpx;
   padding: 8rpx;
 }
@@ -44,6 +44,11 @@
   margin-top: 12rpx;
 }
 
+.rating-average {
+  color: #D97706;
+  font-weight: 600;
+}
+
 .desc {
   margin-top: 24rpx;
   padding-top: 24rpx;
@@ -64,6 +69,7 @@
 
 .ingredient-name {
   flex: 1;
+  min-width: 0;
 }
 
 .ingredient-amount {
@@ -147,11 +153,13 @@
 
 .bottom-bar button {
   flex: 1;
+  height: 88rpx;
   margin-top: 0;
 }
 
-.quiet {
-  border-color: #dde3ee;
-  color: #6b7385;
-  font-weight: 400;
+.bottom-bar .secondary.quiet {
+  border: none;
+  background: #f4f6fa;
+  color: #63708a;
+  font-weight: 500;
 }

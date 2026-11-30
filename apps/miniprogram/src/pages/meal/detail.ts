@@ -12,6 +12,9 @@ interface DishChoice {
   name: string;
 }
 
+type TimePickerAction = 'claim' | 'change';
+type PrepLineView = Omit<PrepList['lines'][number], 'orders'> & { orderSummary: string };
+
 /** Every listed dish for the picker, following the list's pages. */
 async function listedDishes(api: ApiClient): Promise<DishChoice[]> {
   const choices: DishChoice[] = [];
@@ -81,9 +84,9 @@ Page({
     householdName: '',
     userId: '',
     meal: null as null | ReturnType<typeof presentMeal>,
-    items: [] as (OrderItemView & { statusLabel: string })[],
+    items: [] as (OrderItemView & { statusLabel: string | null })[],
     dishes: [] as DishChoice[],
-    prep: null as null | { lines: PrepList['lines'] },
+    prep: null as null | { lines: PrepLineView[] },
     canOrder: false,
     canClaim: false,
     isInitiator: false,
@@ -91,7 +94,7 @@ Page({
     canManage: false,
     canServe: false,
     canCancel: false,
-    showTimePicker: false,
+    timePickerAction: null as TimePickerAction | null,
     pickedTime: '',
     templates: {} as Templates,
   },
@@ -105,7 +108,7 @@ Page({
 
   async load() {
     const { api, households: householdCache, session } = getApp<AppGlobal>();
-    this.setData({ loading: true, ready: false, error: '' });
+    this.setData({ loading: true, ready: false, error: '', timePickerAction: null });
     try {
       const targetId = this.data.householdId;
       const [households, me] = await Promise.all([householdCache.list(), api.request<UserProfile>({ path: '/me' })]);
@@ -129,11 +132,11 @@ Page({
       const canCancel = isCook && (mealResponse.status === 'open' || mealResponse.status === 'locked');
       const items = mealResponse.items.map(item => ({
         ...item,
-        statusLabel: itemStatusLabels[item.status] ?? item.status,
+        statusLabel: itemStatusLabels[item.status],
       }));
       const dishRequests: Promise<unknown>[] = [loadTemplates(api)];
       let dishes: DishChoice[] = [];
-      let prep: { lines: PrepList['lines'] } | null = null;
+      let prep: { lines: PrepLineView[] } | null = null;
       if (canOrder) {
         dishRequests.push(
           listedDishes(api).then(result => { dishes = result; }),
@@ -142,7 +145,15 @@ Page({
       if (isCook) {
         dishRequests.push(
           api.request<PrepList>({ path: `/meals/${this.data.mealId}/prep` })
-            .then(result => { prep = { lines: result.lines }; }),
+            .then(result => {
+              prep = {
+                lines: result.lines.map(({ orders, ...line }) => ({
+                  ...line,
+                  orderSummary: orders.map(({ ordererNickname, note }) =>
+                    `${ordererNickname ?? '家庭成员'}${note ? `（${note}）` : ''}`).join('、'),
+                })),
+              };
+            }),
         );
       }
       const results = await Promise.all(dishRequests);
@@ -151,7 +162,7 @@ Page({
         meal: presented, items, dishes, prep,
         householdId, householdName: household.name, userId: me.id,
         canOrder, canClaim, isCook, isInitiator, canManage, canServe, canCancel, templates,
-        pickedTime: presented.timeLabel, ready: true,
+        ready: true,
       });
     } catch (error) {
       this.setData({ error: errorMessage(error, '餐次读取失败，请重试') });
@@ -213,15 +224,12 @@ Page({
 
   async mealAction(event: WechatMiniprogram.CustomEvent<{ action: string }>) {
     const { action } = event.currentTarget.dataset as { action: string };
-    const { templates, mealId, busy } = this.data;
+    const { mealId, busy } = this.data;
     if (busy) return;
     const { api } = getApp<AppGlobal>();
     this.setData({ busy: true, error: '' });
     try {
-      if (action === 'claim') {
-        await promptSubscriptions(api, templates, cookTemplates);
-        await api.request({ path: `/meals/${mealId}/claim`, method: 'POST' });
-      } else if (action === 'cancel') {
+      if (action === 'cancel') {
         const reason = await showModal('取消这顿饭', { editable: true, placeholder: '说明取消原因（必填）' });
         if (!reason.confirmed) throw new Error('已取消');
         const value = reason.value.trim();
@@ -240,26 +248,32 @@ Page({
     }
   },
 
-  async changeTime() {
-    const { mealId, pickedTime, busy } = this.data;
-    if (busy || !pickedTime) return;
+  async confirmTimePicker() {
+    const { timePickerAction, mealId, pickedTime, busy, templates } = this.data;
+    if (busy || !timePickerAction || !pickedTime) return;
     const { api } = getApp<AppGlobal>();
     this.setData({ busy: true, error: '' });
     try {
-      await api.request({ path: `/meals/${mealId}/time`, method: 'PUT', data: { time: pickedTime } });
+      const data = { time: pickedTime };
+      if (timePickerAction === 'claim') {
+        await promptSubscriptions(api, templates, cookTemplates);
+        await api.request({ path: `/meals/${mealId}/claim`, method: 'POST', data });
+      } else {
+        await api.request({ path: `/meals/${mealId}/time`, method: 'PUT', data });
+      }
       getApp<AppGlobal>().changes.touch('meals');
-      this.setData({ showTimePicker: false });
       await this.load();
     } catch (error) {
-      this.setData({ error: errorMessage(error, '修改失败，请重试') });
+      this.setData({ error: errorMessage(error, timePickerAction === 'claim' ? '认领失败，请重试' : '修改失败，请重试') });
     } finally {
       this.setData({ busy: false });
     }
   },
 
-  openTimePicker() {
-    this.setData({ showTimePicker: true, pickedTime: this.data.meal?.timeLabel ?? '' });
+  openTimePicker(event: WechatMiniprogram.BaseEvent<Record<string, never>, { action: TimePickerAction }>) {
+    if (this.data.busy || !this.data.meal) return;
+    this.setData({ timePickerAction: event.currentTarget.dataset.action, pickedTime: this.data.meal.timeLabel });
   },
-  cancelTimePicker() { this.setData({ showTimePicker: false }); },
+  cancelTimePicker() { this.setData({ timePickerAction: null }); },
   onTimePick(event: WechatMiniprogram.CustomEvent<{ value: string }>) { this.setData({ pickedTime: event.detail.value }); },
 });

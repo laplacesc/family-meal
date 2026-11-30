@@ -1,13 +1,17 @@
 <view class="screen {{isCook ? 'with-bar' : ''}}">
   <view class="search-bar">
-    <input
-      class="search-input"
-      value="{{query}}"
-      placeholder="搜索菜品"
-      confirm-type="search"
-      bindinput="onQueryInput"
-      bindconfirm="onSearch"
-    />
+    <view class="search-field">
+      <image class="search-icon" src="/pages/dish/search.svg" mode="aspectFit" aria-hidden="true" />
+      <input
+        class="search-input"
+        value="{{query}}"
+        placeholder="搜索菜品"
+        aria-label="搜索菜品"
+        confirm-type="search"
+        bindinput="onQueryInput"
+        bindconfirm="onSearch"
+      />
+    </view>
     <text wx:if="{{query}}" class="clear-link" bindtap="onClearQuery">清除</text>
   </view>
 
@@ -37,20 +41,20 @@
       <view
         wx:for="{{dishes}}"
         wx:key="id"
-        class="dish-card {{item.badge ? 'dish-card-flagged' : ''}}"
+        class="dish-card {{item.badgeStatus ? 'dish-card-' + item.badgeStatus : ''}}"
         hover-class="dish-card-pressed"
         data-id="{{item.id}}"
         bindtap="onOpenDish"
       >
-        <text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text>
+        <text wx:if="{{item.badge}}" class="badge badge-{{item.badgeStatus}}">{{item.badge}}</text>
         <view class="bowl dish-bowl">
           <image wx:if="{{item.coverUrl}}" class="bowl-img" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
           <view wx:else class="bowl-empty">暂无图片</view>
         </view>
         <text class="dish-name">{{item.name}}</text>
         <view class="dish-rating">
-          <text wx:if="{{item.rated}}" class="stars">★</text>
-          <text class="muted">{{item.rating}}</text>
+          <text wx:if="{{item.rating.average}}" class="stars" aria-hidden="true">★</text>
+          <text class="muted"><text wx:if="{{item.rating.average}}" class="rating-average">{{item.rating.average}}</text>{{item.rating.caption}}</text>
         </view>
         <text wx:if="{{item.lastOrdered}}" class="muted dish-last">{{item.lastOrdered}}</text>
       </view>
@@ -61,6 +65,6 @@
   </block>
 
   <view wx:if="{{isCook}}" class="bottom-bar">
-    <button class="primary" bindtap="onCreate">发布菜品</button>
+    <button class="primary" bindtap="onCreate"><text class="add-icon" aria-hidden="true">+</text>发布菜品</button>
   </view>
 </view>

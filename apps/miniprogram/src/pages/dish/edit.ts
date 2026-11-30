@@ -1,5 +1,11 @@
 import type { DishContent, DishDetail, DishImage } from '@family-meal/shared';
-import { DISH_INGREDIENTS_MAX, DISH_MAX_IMAGES, DISH_STEPS_MAX } from '@family-meal/shared/constants';
+import {
+  DISH_DESCRIPTION_MAX,
+  DISH_INGREDIENTS_MAX,
+  DISH_MAX_IMAGES,
+  DISH_NAME_MAX,
+  DISH_STEPS_MAX,
+} from '@family-meal/shared/constants';
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
 import { chooseImages, uploadImage } from './upload';
@@ -48,6 +54,8 @@ Page({
     saving: false,
     name: '',
     description: '',
+    nameMax: DISH_NAME_MAX,
+    descriptionMax: DISH_DESCRIPTION_MAX,
     gallery: [] as DraftImage[],
     ingredients: [] as IngredientRow[],
     steps: [] as StepRow[],
