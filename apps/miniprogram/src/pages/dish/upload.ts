@@ -25,6 +25,7 @@ export function chooseImages(count: number): Promise<string[]> {
       success: (result) => resolve(result.tempFiles.map((file) => file.tempFilePath)),
       fail: (error) => {
         if (error.errMsg && error.errMsg.includes('cancel')) resolve([]);
+        else if (error.errMsg && error.errMsg.includes('privacy')) reject(new Error('需要同意隐私保护指引后才能选择图片'));
         else reject(new Error(error.errMsg || '选择图片失败'));
       },
     });

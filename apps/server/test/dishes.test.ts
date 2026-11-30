@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { ERROR_CODES } from '@family-meal/shared';
-import type { DishDetail, DishSummary, HouseholdSummary, InviteCreated, LoginResponse, UploadStatus, UploadTicket } from '@family-meal/shared';
-import { eq } from 'drizzle-orm';
+import type { DishDetail, DishListResponse, DishSummary, HouseholdSummary, InviteCreated, LoginResponse, UploadStatus, UploadTicket } from '@family-meal/shared';
+import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { dishes, images } from '../src/db/schema';
-import { IMAGE_RECHECK_MS, recheckPendingImages } from '../src/dishes/images';
+import { IMAGE_RECHECK_MS, UNUSED_IMAGE_TTL_MS, deleteUnusedImages, recheckPendingImages } from '../src/dishes/images';
 import { deriveDishStatus, registerDishRoutes } from '../src/dishes/routes';
 import { registerWechatEvents } from '../src/dishes/wechat-events';
 import { registerHouseholdRoutes } from '../src/households/routes';
@@ -288,6 +288,15 @@ describe('publishing dishes (4.3)', () => {
     });
   });
 
+  it('resolves step images sent with upper-case ids', async () => {
+    const { cook, member, household } = await kitchen('step-case');
+    const step = await uploadImage(cook, household);
+    await pass(step.traceId);
+    const dish = await publish(cook, household, [], { steps: [{ text: '装盘', imageId: step.imageId.toUpperCase() }] });
+    const shown = (await detail(member, household, dish.id)).json<DishDetail>();
+    expect(shown.published!.steps[0]!.image).toMatchObject({ id: step.imageId, status: 'pass' });
+  });
+
   it('marks the dish blocked when any image is blocked', async () => {
     const { cook, household } = await kitchen('blocked');
     const a = await uploadImage(cook, household);
@@ -440,6 +449,40 @@ describe('dish list and detail (4.6)', () => {
   });
 });
 
+describe('dish list pages', () => {
+  it('walks every sort page by page without repeats or gaps', async () => {
+    const { cook, member, household } = await kitchen('pages');
+    const made: string[] = [];
+    for (const name of ['一', '二', '三']) {
+      made.push((await publish(cook, household, [], { name })).id);
+      clock = new Date(clock.getTime() + 1000);
+    }
+    for (const sort of ['newest', 'rating', 'recentlyOrdered']) {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const query = `/dishes?sort=${sort}&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+        const res = await call(member, 'GET', query, undefined, household);
+        expect(res.statusCode, res.body).toBe(200);
+        const page = res.json<DishListResponse>();
+        expect(page.dishes.length).toBeLessThanOrEqual(2);
+        seen.push(...page.dishes.map(d => d.id));
+        cursor = page.nextCursor;
+      } while (cursor);
+      // No reviews or orders yet, so every sort falls back to newest first.
+      expect(seen, sort).toEqual([...made].reverse());
+    }
+  });
+
+  it('rejects a cursor it did not issue', async () => {
+    const { member, household } = await kitchen('bad-cursor');
+    for (const cursor of ['%%%', Buffer.from('["x","y"]').toString('base64url'), Buffer.from('{}').toString('base64url')]) {
+      const res = await call(member, 'GET', `/dishes?cursor=${encodeURIComponent(cursor)}`, undefined, household);
+      expect(res.statusCode, cursor).toBe(422);
+    }
+  });
+});
+
 describe('recheck of images without a verdict (4.7)', () => {
   it('resubmits images still checking after 30 minutes and accepts the new trace only', async () => {
     const deps = { db, storage, checker };
@@ -473,5 +516,36 @@ describe('recheck of images without a verdict (4.7)', () => {
     expect(await recheckPendingImages({ db, storage, checker }, later)).toBe(0);
     const [row] = await db.select().from(images).where(eq(images.id, imageId));
     expect(row).toMatchObject({ checkStatus: 'checking', traceId });
+  });
+});
+
+describe('unused image cleanup', () => {
+  it('deletes day-old unreferenced uploads with their objects, keeping dish images and avatars', async () => {
+    const { cook, household } = await kitchen('cleanup');
+    const orphan = await uploadImage(cook, household);
+    const used = await uploadImage(cook, household);
+    await publish(cook, household, [used.imageId]);
+    const ticket = (await call(cook, 'POST', '/uploads', { purpose: 'avatar', contentType: 'image/png' })).json<UploadTicket>();
+    expect((await call(cook, 'POST', `/uploads/${ticket.imageId}/complete`)).statusCode).toBe(200);
+    expect((await call(cook, 'PUT', '/me', { avatarImageId: ticket.imageId })).statusCode).toBe(200);
+    const fresh = await uploadImage(cook, household);
+    const ids = [orphan.imageId, used.imageId, ticket.imageId, fresh.imageId];
+    await db.update(images).set({ createdAt: new Date(clock.getTime() - UNUSED_IMAGE_TTL_MS) })
+      .where(inArray(images.id, ids.slice(0, 3)));
+
+    await deleteUnusedImages({ db, storage }, clock);
+
+    const left = await db.select({ id: images.id }).from(images).where(inArray(images.id, ids));
+    expect(left.map(row => row.id).sort()).toEqual(ids.slice(1).sort());
+    expect(storage.deleted).toEqual([`households/${household}/dishes/${orphan.imageId}`]);
+  });
+
+  it('keeps the row when the object delete fails, for the next run', async () => {
+    const { cook, household } = await kitchen('cleanup-fail');
+    const orphan = await uploadImage(cook, household);
+    await db.update(images).set({ createdAt: new Date(clock.getTime() - UNUSED_IMAGE_TTL_MS) }).where(eq(images.id, orphan.imageId));
+    const failing = { delete: () => Promise.reject(new Error('COS down')) };
+    expect(await deleteUnusedImages({ db, storage: failing }, clock)).toBe(0);
+    expect(await db.select().from(images).where(eq(images.id, orphan.imageId))).toHaveLength(1);
   });
 });

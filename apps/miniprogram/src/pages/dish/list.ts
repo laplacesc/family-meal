@@ -1,9 +1,10 @@
-import type { DishSummary } from '@family-meal/shared';
+import type { DishListResponse, DishSummary } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
+import type { ListSnapshot } from '../../services/changes';
+import { errorMessage } from '../../services/format';
 import {
   DISH_SORT_OPTIONS,
   DISH_STATUS_TEXT,
-  errorMessage,
   formatDateTime,
   ratingText,
   revisionStatusText,
@@ -31,10 +32,23 @@ Page({
     sortOptions: DISH_SORT_OPTIONS,
     dishes: [] as DishCard[],
     isCook: false,
+    nextCursor: null as string | null,
+    loadingMore: false,
+    moreError: '',
   },
 
-  onLoad() {
-    void this.load();
+  /** In-flight first-page request and the query it was made for; see load(). */
+  inflight: null as { key: string; promise: Promise<void> } | null,
+  /** What the shown list was loaded from; null until the first page loads. */
+  loaded: null as ListSnapshot | null,
+
+  /** Keeps the pages already scrolled through unless something changed since they loaded. */
+  onShow() {
+    if (getApp<AppGlobal>().changes.isStale('dishes', this.loaded)) void this.load();
+  },
+
+  onReachBottom() {
+    void this.loadMore();
   },
 
   onPullDownRefresh() {
@@ -45,36 +59,72 @@ Page({
     void this.load();
   },
 
-  async load() {
-    this.setData({ loading: true, error: '' });
+  /** A repeat call for the same query joins the request in flight; a new search or sort starts its own. */
+  load(): Promise<void> {
+    const key = this.listPath();
+    if (this.inflight?.key !== key) {
+      const promise: Promise<void> = this.fetchFirstPage(key).finally(() => {
+        if (this.inflight?.promise === promise) this.inflight = null;
+      });
+      this.inflight = { key, promise };
+    }
+    return this.inflight.promise;
+  },
+
+  async fetchFirstPage(path: string) {
+    const snapshot = getApp<AppGlobal>().changes.snapshot('dishes');
+    this.setData({ loading: !this.data.ready, error: '' });
     try {
-      const api = getApp<AppGlobal>().api;
-      const householdId = getApp<AppGlobal>().session.householdId;
-      const [households, dishes] = await Promise.all([
-        api.request<{ households: Array<{ id: string; isCook: boolean }> }>({ path: '/households' }),
-        this.fetchDishes(),
+      const [household, page] = await Promise.all([
+        getApp<AppGlobal>().households.current(),
+        getApp<AppGlobal>().api.request<DishListResponse>({ path }),
       ]);
-      const isCook = households.households.find((household) => household.id === householdId)?.isCook ?? false;
+      if (this.listPath() !== path) return; // superseded by a newer search or sort
+      this.loaded = snapshot;
       this.setData({
-        loading: false,
         ready: true,
-        isCook,
-        dishes: dishes.map((dish) => this.toCard(dish)),
+        isCook: household?.isCook ?? false,
+        dishes: page.dishes.map((dish) => this.toCard(dish)),
+        nextCursor: page.nextCursor,
+        moreError: '',
       });
     } catch (error) {
-      this.setData({ loading: false, ready: false, error: errorMessage(error) });
+      if (this.listPath() === path) {
+        this.loaded = null;
+        this.setData({ ready: false, error: errorMessage(error) });
+      }
+    } finally {
+      if (this.listPath() === path) this.setData({ loading: false });
     }
   },
 
-  async fetchDishes(): Promise<DishSummary[]> {
+  async loadMore() {
+    const cursor = this.data.nextCursor;
+    if (!cursor || this.inflight || this.data.loadingMore) return;
+    const path = this.listPath();
+    this.setData({ loadingMore: true, moreError: '' });
+    try {
+      const page = await getApp<AppGlobal>().api.request<DishListResponse>({
+        path: `${path}&cursor=${encodeURIComponent(cursor)}`,
+      });
+      if (this.data.nextCursor !== cursor || this.listPath() !== path) return;
+      this.setData({
+        dishes: [...this.data.dishes, ...page.dishes.map((dish) => this.toCard(dish))],
+        nextCursor: page.nextCursor,
+      });
+    } catch (error) {
+      this.setData({ moreError: errorMessage(error) });
+    } finally {
+      this.setData({ loadingMore: false });
+    }
+  },
+
+  listPath(): string {
     const query = this.data.query.trim();
     const params: string[] = [];
     if (query) params.push(`q=${encodeURIComponent(query)}`);
     params.push(`sort=${this.data.sort}`);
-    const body = await getApp<AppGlobal>().api.request<{ dishes: DishSummary[] }>({
-      path: `/dishes?${params.join('&')}`,
-    });
-    return body.dishes;
+    return `/dishes?${params.join('&')}`;
   },
 
   toCard(dish: DishSummary): DishCard {

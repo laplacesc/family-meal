@@ -1,12 +1,28 @@
-import type { DishSummary, HouseholdSummary, MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
+import { PAGE_SIZE_MAX } from '@family-meal/shared';
+import type { DishListResponse, MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { errorMessage, itemStatusLabels, presentMeal } from './shared';
+import type { ApiClient } from '../../services/api';
+import { errorMessage } from '../../services/format';
+import { itemStatusLabels, presentMeal } from './shared';
 import { cookTemplates, loadTemplates, orderTemplates, promptSubscriptions } from './subscriptions';
 import type { Templates } from './subscriptions';
 
 interface DishChoice {
   id: string;
   name: string;
+}
+
+/** Every listed dish for the picker, following the list's pages. */
+async function listedDishes(api: ApiClient): Promise<DishChoice[]> {
+  const choices: DishChoice[] = [];
+  let cursor: string | null = null;
+  do {
+    const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const page: DishListResponse = await api.request<DishListResponse>({ path: `/dishes?limit=${PAGE_SIZE_MAX}${query}` });
+    for (const dish of page.dishes) if (dish.status === 'listed') choices.push({ id: dish.id, name: dish.name });
+    cursor = page.nextCursor;
+  } while (cursor);
+  return choices;
 }
 
 interface ModalResult {
@@ -88,15 +104,11 @@ Page({
   onShow() { if (!this.data.busy) void this.load(); },
 
   async load() {
-    const { api, session } = getApp<AppGlobal>();
+    const { api, households: householdCache, session } = getApp<AppGlobal>();
     this.setData({ loading: true, ready: false, error: '' });
     try {
       const targetId = this.data.householdId;
-      const [householdsResult, me] = await Promise.all([
-        api.request<{ households: HouseholdSummary[] }>({ path: '/households' }),
-        api.request<UserProfile>({ path: '/me' }),
-      ]);
-      const households = householdsResult.households;
+      const [households, me] = await Promise.all([householdCache.list(), api.request<UserProfile>({ path: '/me' })]);
       if (targetId && session.householdId !== targetId) {
         if (!households.some(household => household.id === targetId)) throw new Error('你不是该家庭的成员');
         session.setHouseholdId(targetId);
@@ -124,8 +136,7 @@ Page({
       let prep: { lines: PrepList['lines'] } | null = null;
       if (canOrder) {
         dishRequests.push(
-          api.request<{ dishes: DishSummary[] }>({ path: '/dishes' })
-            .then(result => { dishes = result.dishes.filter(dish => dish.status === 'listed').map(({ id, name }) => ({ id, name })); }),
+          listedDishes(api).then(result => { dishes = result; }),
         );
       }
       if (isCook) {
@@ -161,6 +172,7 @@ Page({
       if (!note.confirmed) throw new Error('已取消');
       const text = note.value.trim();
       await api.request<OrderItemView>({ path: `/meals/${mealId}/items`, method: 'POST', data: { dishId: dish.id, ...(text ? { note: text } : {}) } });
+      getApp<AppGlobal>().changes.touch('meals', 'dishes');
       wx.showToast({ title: '已提交', icon: 'success' });
       await this.load();
     } catch (error) {
@@ -189,6 +201,7 @@ Page({
       } else {
         await api.request<OrderItemView>({ path: `/meals/${mealId}/items/${id}/withdraw`, method: 'POST' });
       }
+      getApp<AppGlobal>().changes.touch('meals');
       await this.load();
     } catch (error) {
       const message = errorMessage(error, '操作失败，请重试');
@@ -217,6 +230,7 @@ Page({
       } else {
         await api.request({ path: `/meals/${mealId}/${action}`, method: 'POST' });
       }
+      getApp<AppGlobal>().changes.touch('meals');
       await this.load();
     } catch (error) {
       const message = errorMessage(error, '操作失败，请重试');
@@ -233,6 +247,7 @@ Page({
     this.setData({ busy: true, error: '' });
     try {
       await api.request({ path: `/meals/${mealId}/time`, method: 'PUT', data: { time: pickedTime } });
+      getApp<AppGlobal>().changes.touch('meals');
       this.setData({ showTimePicker: false });
       await this.load();
     } catch (error) {

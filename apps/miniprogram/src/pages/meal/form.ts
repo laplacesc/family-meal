@@ -1,7 +1,8 @@
 import { MEAL_DEFAULT_TIMES, MEAL_SLOTS } from '@family-meal/shared';
-import type { HouseholdSummary, MealSlot, MealView } from '@family-meal/shared';
+import type { MealSlot, MealView } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { errorMessage, slotLabels, today } from './shared';
+import { SLOT_LABELS, errorMessage } from '../../services/format';
+import { today } from './shared';
 import { cookTemplates, loadTemplates, memberTemplates, promptSubscriptions } from './subscriptions';
 import type { Templates } from './subscriptions';
 
@@ -18,7 +19,7 @@ Page({
     minDate: '',
     slot: 'dinner' as MealSlot,
     slotIndex: 2,
-    slots: MEAL_SLOTS.map(slot => slotLabels[slot]),
+    slots: MEAL_SLOTS.map(slot => SLOT_LABELS[slot]),
     time: '',
     defaultTime: MEAL_DEFAULT_TIMES.dinner,
     templates: {} as Templates,
@@ -32,15 +33,12 @@ Page({
   },
 
   async load() {
-    const { api, session } = getApp<AppGlobal>();
+    const { api, households, session } = getApp<AppGlobal>();
     const householdId = session.householdId;
     this.setData({ loading: true, ready: false, error: '' });
     try {
       if (!householdId) throw new Error('请先从首页选择一个家庭');
-      const [{ households }, templates] = await Promise.all([
-        api.request<{ households: HouseholdSummary[] }>({ path: '/households' }), loadTemplates(api),
-      ]);
-      const household = households.find(member => member.id === householdId);
+      const [household, templates] = await Promise.all([households.current(), loadTemplates(api)]);
       if (!household || session.householdId !== householdId) throw new Error('请先从首页选择一个家庭');
       if (this.data.opening && !household.isCook) throw new Error('请先在家庭设置中开启厨师身份');
       const date = today(household.timezone);
@@ -71,6 +69,7 @@ Page({
       await promptSubscriptions(api, templates, opening ? cookTemplates : memberTemplates);
       if (session.householdId !== householdId) throw new Error('当前家庭已切换，请返回后重试');
       const meal = await api.request<MealView>({ path: opening ? '/meals/open' : '/meals', method: 'POST', data: { date, slot, ...(time ? { time } : {}) } });
+      getApp<AppGlobal>().changes.touch('meals');
       wx.redirectTo({ url: `/pages/meal/detail?id=${encodeURIComponent(meal.id)}&householdId=${encodeURIComponent(householdId)}` });
     } catch (error) {
       this.setData({ error: errorMessage(error, '餐次保存失败，请重试') });

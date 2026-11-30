@@ -6,6 +6,9 @@ import type { Database } from '../db/client';
 import type { Access } from '../households/access';
 import { subscriptionGrants } from './schema';
 
+/** Upper bound on stored one-time grants per user and template; extra accepts are not banked. */
+export const MAX_SUBSCRIPTION_GRANTS = 50;
+
 export function registerNotificationRoutes(app: FastifyInstance, { db, access, templates }: {
   db: Database;
   access: Access;
@@ -20,7 +23,7 @@ export function registerNotificationRoutes(app: FastifyInstance, { db, access, t
         .values(templateTypes.map(templateType => ({ userId: request.user.id, templateType, remaining: 1 })))
         .onConflictDoUpdate({
           target: [subscriptionGrants.userId, subscriptionGrants.templateType],
-          set: { remaining: sql`${subscriptionGrants.remaining} + 1` },
+          set: { remaining: sql`least(${subscriptionGrants.remaining} + 1, ${MAX_SUBSCRIPTION_GRANTS})` },
         });
     }
     return reply.code(204).send();

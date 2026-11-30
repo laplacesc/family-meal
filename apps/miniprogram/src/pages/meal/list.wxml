@@ -27,6 +27,9 @@
         <view class="row"><text>{{item.date}} {{item.slotLabel}}</text><text>{{item.statusLabel}}</text></view>
         <view class="muted">预计 {{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
       </navigator>
+      <view wx:if="{{loadingMore}}" class="muted">正在读取更多…</view>
+      <view wx:elif="{{moreError}}" class="error" role="alert" bindtap="loadMore">{{moreError}}（点此重试）</view>
+      <view wx:elif="{{nextCursor}}" class="muted" bindtap="loadMore">上拉或点此加载更多</view>
     </view>
   </block>
 </view>

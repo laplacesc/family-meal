@@ -1,9 +1,8 @@
-import type { HouseholdSummary, MealDetail, Review, UserProfile } from '@family-meal/shared';
+import type { MealDetail, Review, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { errorMessage } from '../meal/shared';
+import { SLOT_LABELS, errorMessage } from '../../services/format';
 
 const ratingLabels = ['⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐'];
-const slotLabels = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' } as const;
 
 Page({
   data: {
@@ -33,18 +32,17 @@ Page({
 
   async load(force = false) {
     if (this.data.busy && !force) return;
-    const { api, session } = getApp<AppGlobal>();
+    const { api, households, session } = getApp<AppGlobal>();
     this.setData({ loading: true, ready: false, error: '' });
     try {
       const householdId = session.householdId;
       if (!householdId) throw new Error('请先从首页选择一个家庭');
       if (!this.data.mealId || !this.data.itemId) throw new Error('缺少餐次或订单项信息');
-      const [{ households }, me, meal] = await Promise.all([
-        api.request<{ households: HouseholdSummary[] }>({ path: '/households' }),
+      const [household, me, meal] = await Promise.all([
+        households.current(),
         api.request<UserProfile>({ path: '/me' }),
         api.request<MealDetail>({ path: `/meals/${this.data.mealId}` }),
       ]);
-      const household = households.find(member => member.id === householdId);
       if (!household) throw new Error('请先从首页选择一个家庭');
       const item = meal.items.find(order => order.id === this.data.itemId);
       if (!item) throw new Error('订单项不存在');
@@ -57,7 +55,7 @@ Page({
         : null;
       this.setData({
         ready: true, householdId, dishName: item.dishName,
-        mealDate: meal.date, slotLabel: slotLabels[meal.slot],
+        mealDate: meal.date, slotLabel: SLOT_LABELS[meal.slot],
         ratingIndex: (own?.rating ?? 5) - 1, text: own?.text ?? '',
         editing: own !== null, reviewId: own?.id ?? '',
       });
@@ -88,6 +86,7 @@ Page({
       } else {
         await api.request<Review>({ path: `/order-items/${itemId}/review`, method: 'POST', data: { rating, text: text.trim() } });
       }
+      getApp<AppGlobal>().changes.touch('dishes');
       wx.showToast({ title: '已保存', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 600);
     } catch (error) {
@@ -115,6 +114,7 @@ Page({
     this.setData({ busy: true, error: '' });
     try {
       await api.request({ path: `/reviews/${reviewId}`, method: 'DELETE' });
+      getApp<AppGlobal>().changes.touch('dishes');
       wx.showToast({ title: '已删除', icon: 'success' });
       setTimeout(() => wx.navigateBack(), 600);
     } catch (error) {

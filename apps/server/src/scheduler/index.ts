@@ -4,14 +4,27 @@ const TICK_INTERVAL_MS = 60_000;
 // Same key for every process connected to the app's database.
 const SCHEDULER_LOCK_KEY = 0x46616d696c794d6en;
 
+export interface SchedulerJob {
+  name: string;
+  run(now: Date): Promise<void>;
+  /** Minimum time between runs of this job in this process; omitted runs it on every tick. */
+  everyMs?: number;
+}
+
 export function createScheduler({ db, now, jobs, lockKey = SCHEDULER_LOCK_KEY }: {
   db: { $client: Pick<Pool, 'connect'> };
   now: () => Date;
-  jobs: ReadonlyArray<{ name: string; run(now: Date): Promise<void> }>;
+  jobs: ReadonlyArray<SchedulerJob>;
   lockKey?: bigint;
 }) {
   let timer: NodeJS.Timeout | undefined;
   let active: Promise<boolean> | undefined;
+  // A failed run counts too, so a broken job retries at its own pace rather than every tick.
+  const lastRun = new Map<string, number>();
+  const due = (job: SchedulerJob, at: Date) => {
+    const last = lastRun.get(job.name);
+    return job.everyMs === undefined || last === undefined || at.getTime() - last >= job.everyMs;
+  };
 
   async function runTick(): Promise<boolean> {
     // PostgreSQL advisory locks are scoped to this session, not the pool.
@@ -29,6 +42,8 @@ export function createScheduler({ db, now, jobs, lockKey = SCHEDULER_LOCK_KEY }:
         const at = now();
         const errors: Error[] = [];
         for (const job of jobs) {
+          if (!due(job, at)) continue;
+          lastRun.set(job.name, at.getTime());
           try {
             await job.run(at);
           } catch (cause) {

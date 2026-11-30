@@ -51,6 +51,9 @@
         <text wx:if="{{item.lastOrdered}}" class="muted">{{item.lastOrdered}}</text>
       </view>
     </view>
+    <view wx:if="{{loadingMore}}" class="muted state">正在读取更多…</view>
+    <view wx:elif="{{moreError}}" class="error state" bindtap="loadMore">{{moreError}}（点此重试）</view>
+    <view wx:elif="{{nextCursor}}" class="muted state" bindtap="loadMore">上拉或点此加载更多</view>
   </view>
 
   <view wx:if="{{isCook}}" class="fab">

@@ -1,8 +1,8 @@
 import {
   ERROR_CODES, MEAL_DEFAULT_TIMES, addOrderItemBodySchema, cancelMealBodySchema,
-  changeMealTimeBodySchema, claimMealBodySchema, initiateMealBodySchema, rejectOrderItemBodySchema,
+  changeMealTimeBodySchema, claimMealBodySchema, initiateMealBodySchema, mealListQuerySchema, rejectOrderItemBodySchema,
 } from '@family-meal/shared';
-import type { MealStatus, PrepLine, PrepList } from '@family-meal/shared';
+import type { MealListResponse, MealStatus, PrepLine, PrepList } from '@family-meal/shared';
 import { and, asc, eq, gt, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -14,6 +14,8 @@ import type { Access } from '../households/access';
 import { lockOpenHousehold } from '../households/locking';
 import type { Tx } from '../households/locking';
 import { requireCleanText } from '../households/moderation';
+import { after, decodeCursor, descendingKeys, encodeCursor, withCursor } from '../pagination';
+import type { SortKey } from '../pagination';
 import type { ObjectStorage } from '../providers/cos';
 import type { ContentChecker } from '../providers/wechat';
 import { notifyMeal, ordererIds } from './notifications';
@@ -155,13 +157,28 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
     });
   }
 
+  /** Only history is paged: upcoming meals are few and all of them belong on the first page. */
+  const historyKeys: SortKey[] = [[meals.expectedAt, 'timestamptz'], [meals.id, 'uuid']];
   app.get('/meals', secured, async request => {
-    const active = inArray(meals.status, ACTIVE_MEAL_STATUSES);
-    return { meals: await selectMealViews(db, request.household.householdId, undefined, [
-      sql`case when ${active} then 0 else 1 end`,
-      sql`case when ${active} then ${meals.expectedAt} end asc`,
-      sql`${meals.expectedAt} desc`, asc(meals.id),
-    ]) };
+    const { householdId } = request.household;
+    const { cursor, limit } = mealListQuerySchema.parse(request.query);
+    const upcoming = cursor
+      ? []
+      : await selectMealViews(db, householdId, inArray(meals.status, ACTIVE_MEAL_STATUSES), [asc(meals.expectedAt), asc(meals.id)]);
+    const history = await withCursor(() => selectMealViews(
+      db,
+      householdId,
+      and(notInArray(meals.status, [...ACTIVE_MEAL_STATUSES]), cursor ? after(historyKeys, decodeCursor(cursor, historyKeys)) : undefined),
+      descendingKeys(historyKeys),
+      limit + 1,
+    ));
+    const page = history.slice(0, limit);
+    const last = page.at(-1);
+    const response: MealListResponse = {
+      meals: [...upcoming, ...page],
+      nextCursor: history.length > limit && last ? encodeCursor([last.expectedAt, last.id]) : null,
+    };
+    return response;
   });
 
   app.get('/meals/:id', secured, async request => {

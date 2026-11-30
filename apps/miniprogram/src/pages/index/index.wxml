@@ -72,7 +72,7 @@
           </view>
           <view wx:if="{{item.userId === selfId}}" class="cook-toggle">
             <text class="muted">我当厨师</text>
-            <switch checked="{{item.isCook}}" disabled="{{cookBusyUserId === item.userId}}" data-id="{{item.userId}}" bindchange="toggleCook" />
+            <switch checked="{{item.isCook}}" disabled="{{cookBusyUserId !== ''}}" data-id="{{item.userId}}" bindchange="toggleCook" />
           </view>
           <button wx:elif="{{current.isOwner}}" class="secondary mini" size="mini" data-id="{{item.userId}}" bindtap="removeMember">移除</button>
         </view>

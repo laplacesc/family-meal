@@ -16,5 +16,6 @@
     "navigationBarTextStyle": "black",
     "backgroundColor": "#f7f3ea"
   },
+  "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"
 }

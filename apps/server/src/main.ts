@@ -2,9 +2,10 @@ import type { NotificationType } from '@family-meal/shared';
 import { buildApp } from './app';
 import { loadConfig } from './config';
 import { connectDb } from './db/client';
-import { recheckPendingImages } from './dishes/images';
+import { deleteUnusedImages, recheckPendingImages } from './dishes/images';
 import { registerDishRoutes } from './dishes/routes';
 import { registerWechatEvents } from './dishes/wechat-events';
+import { deleteExpiredSessions } from './households/access';
 import { registerHouseholdRoutes } from './households/routes';
 import { expirePendingMeals, hasActiveMeals, registerMealRoutes } from './meals/routes';
 import { sendOutboxJob } from './notifications/outbox';
@@ -41,6 +42,8 @@ registerMealRoutes(app, { db, checker, storage, access, now });
 registerReviewRoutes(app, { db, checker, access, now });
 registerNotificationRoutes(app, { db, access, templates });
 
+const HOUR_MS = 60 * 60 * 1000;
+
 // Order matters: expiring meals enqueues notifications that the outbox job sends in the same tick.
 const scheduler = createScheduler({
   db,
@@ -52,6 +55,9 @@ const scheduler = createScheduler({
       name: 'send-outbox',
       run: at => sendOutboxJob({ db, sender: wechat.subscribeSender, templates, fields: config.WECHAT_TEMPLATE_FIELDS, now: at }),
     },
+    // Housekeeping only: both scan a whole table, and nothing waits on them.
+    { name: 'delete-expired-sessions', everyMs: HOUR_MS, run: at => deleteExpiredSessions(db, at).then(() => undefined) },
+    { name: 'delete-unused-images', everyMs: HOUR_MS, run: at => deleteUnusedImages({ db, storage }, at).then(() => undefined) },
   ],
 });
 

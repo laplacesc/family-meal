@@ -1,5 +1,7 @@
 import { createApiClient, type ApiClient } from './services/api';
 import { resolveApiBaseUrl } from './services/base-url';
+import { ChangeTracker } from './services/changes';
+import { HouseholdCache } from './services/households';
 import { SessionStore } from './services/session';
 
 /**
@@ -9,6 +11,8 @@ import { SessionStore } from './services/session';
 export interface AppGlobal {
   session: SessionStore;
   api: ApiClient;
+  households: HouseholdCache;
+  changes: ChangeTracker;
 }
 
 const session = new SessionStore(wx);
@@ -22,4 +26,4 @@ const api = createApiClient({
     }),
 });
 
-App<AppGlobal>({ session, api });
+App<AppGlobal>({ session, api, households: new HouseholdCache(api, session), changes: new ChangeTracker(session) });

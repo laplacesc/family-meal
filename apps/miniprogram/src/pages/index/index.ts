@@ -5,6 +5,7 @@ import type {
   UserProfile,
 } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
+import { errorMessage } from '../../services/format';
 import { uploadImage } from '../dish/upload';
 
 const app = () => getApp<AppGlobal>();
@@ -31,11 +32,6 @@ interface ChooseAvatarEvent {
   detail: { avatarUrl: string };
 }
 
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
 /** A non-empty error string stands in for the truthy flags; `''` means clear. */
 interface PageData {
   loading: boolean;
@@ -55,6 +51,8 @@ interface PageData {
   inviteToken: string;
   sharing: boolean;
   inviteCode: string;
+  /** Token the shown preview was fetched with; joining uses exactly this one. */
+  previewToken: string;
   invitePreview: InvitePreview | null;
   selfId: string;
 }
@@ -78,19 +76,18 @@ Page({
     inviteToken: '',
     sharing: false,
     inviteCode: '',
+    previewToken: '',
     invitePreview: null,
     selfId: '',
   } as PageData,
 
-  onLoad(options: Record<string, string | undefined>) {
-    if (options.invite) {
-      wx.redirectTo({ url: `/pages/household/invite?token=${encodeURIComponent(options.invite)}` });
-      return;
-    }
+  onLoad() {
     void this.loadAll();
   },
 
   onShow() {
+    // Roles and membership can change on another device; the next page should not trust the cache.
+    app().households.invalidate();
     // Members can change in another page; keep the roster fresh without a full-screen reload.
     if (app().session.token !== null && this.data.current !== null) {
       void this.loadMembers(this.data.current.id);
@@ -147,7 +144,8 @@ Page({
 
   /** After login, `/households` is the only source of truth for what the user belongs to. */
   async loadHouseholds() {
-    const { households } = await app().api.request<{ households: HouseholdSummary[] }>({ path: '/households' });
+    app().households.invalidate();
+    const households = await app().households.list();
     const persisted = app().session.householdId;
     const current = households.find((h) => h.id === persisted) ?? households[0] ?? null;
     if (persisted === null || (current !== null && current.id !== persisted)) {
@@ -274,9 +272,7 @@ Page({
   async toggleCook(event: WechatMiniprogram.SwitchChange) {
     const userId = datasetId(event);
     if (userId === undefined) return;
-    const member = this.data.members.find((m) => m.userId === userId);
-    if (member === undefined) return;
-    const next = !member.isCook;
+    const next = event.detail.value;
     this.setData({ cookBusyUserId: userId, error: '' });
     try {
       await app().api.request<{ isCook: boolean }>({
@@ -284,13 +280,18 @@ Page({
         method: 'PUT',
         data: { isCook: next },
       });
+      app().households.invalidate();
       const current = this.data.current!;
       this.setData({
         members: this.data.members.map((m) => (m.userId === userId ? { ...m, isCook: next } : m)),
         current: userId === this.data.profile?.id ? { ...current, isCook: next } : current,
       });
     } catch (error) {
-      this.setData({ error: errorMessage(error) });
+      // The switch flipped itself on tap. Rendering the same `checked` again is not a change the view
+      // would apply, so sync the data to the tapped value first, then set it back.
+      const flip = (isCook: boolean) => this.data.members.map((m) => (m.userId === userId ? { ...m, isCook } : m));
+      this.setData({ members: flip(next) });
+      this.setData({ members: flip(!next), error: errorMessage(error) });
     } finally {
       this.setData({ cookBusyUserId: '' });
     }
@@ -311,13 +312,17 @@ Page({
       this.setData({ inviteToken: token, sharing: false });
       return token;
     } catch (error) {
-      this.setData({ error: errorMessage(error) });
+      this.setData({ sharing: false, error: errorMessage(error) });
       return null;
     }
   },
 
   copyInvite() {
-    void wx.setClipboardData({ data: this.data.inviteToken });
+    wx.setClipboardData({
+      data: this.data.inviteToken,
+      // Includes refusing the privacy prompt; the token stays selectable on screen.
+      fail: () => this.setData({ error: '复制失败，请长按邀请码手动复制' }),
+    });
   },
 
   onInviteCodeInput(event: WechatMiniprogram.Input) {
@@ -338,15 +343,15 @@ Page({
   async previewInvite(token: string) {
     this.setData({ busy: 'join', error: '' });
     try {
-      const preview = await app().api.request<InvitePreview>({ path: `/invites/${token}` });
+      const preview = await app().api.request<InvitePreview>({ path: `/invites/${encodeURIComponent(token)}` });
       if (preview.isMember) {
         await this.enterHousehold(preview.household.id);
       } else {
-        this.setData({ invitePreview: preview });
+        this.setData({ invitePreview: preview, previewToken: token });
       }
     } catch (error) {
       // Unknown, expired and closed-household invites all surface as 404 in the shared contract.
-      this.setData({ inviteCode: '', error: errorMessage(error) });
+      this.setData({ inviteCode: '', previewToken: '', invitePreview: null, error: errorMessage(error) });
     } finally {
       this.setData({ busy: null });
     }
@@ -354,28 +359,29 @@ Page({
 
   async joinInvite() {
     const preview = this.data.invitePreview;
-    if (preview === null) return;
+    const token = this.data.previewToken;
+    if (preview === null || token === '') return;
     this.setData({ busy: 'join', error: '' });
     try {
       await app().api.request<HouseholdSummary>({
-        path: `/invites/${this.data.inviteToken || this.data.inviteCode}/join`,
+        path: `/invites/${encodeURIComponent(token)}/join`,
         method: 'POST',
       });
       await this.enterHousehold(preview.household.id);
     } catch (error) {
-      this.setData({ invitePreview: null, error: errorMessage(error) });
+      this.setData({ invitePreview: null, previewToken: '', inviteCode: '', error: errorMessage(error) });
     } finally {
       this.setData({ busy: null });
     }
   },
 
   dismissInvite() {
-    this.setData({ invitePreview: null, inviteCode: '', inviteToken: '' });
+    this.setData({ invitePreview: null, previewToken: '', inviteCode: '' });
   },
 
   async enterHousehold(householdId: string) {
     app().session.setHouseholdId(householdId);
-    this.setData({ invitePreview: null, inviteCode: '', inviteToken: '' });
+    this.setData({ invitePreview: null, previewToken: '', inviteCode: '', inviteToken: '' });
     await this.loadHouseholds();
   },
 

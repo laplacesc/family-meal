@@ -39,7 +39,7 @@ docker tag docker.m.daocloud.io/library/postgres:16-alpine postgres:16-alpine
 | `WECHAT_EVENTS_TOKEN` | 消息推送配置里的 Token，用于校验 `POST /wechat/events` 的签名 |
 | `COS_BUCKET` | 私有桶名，带 APPID 后缀，如 `family-meal-1250000000` |
 | `COS_REGION` | 如 `ap-shanghai` |
-| `COS_SECRET_ID` / `COS_SECRET_KEY` | 只需 `cos:PostObject` 与 `cos:GetObject` 权限的子账号密钥 |
+| `COS_SECRET_ID` / `COS_SECRET_KEY` | 只需 `cos:PostObject`、`cos:GetObject` 与 `cos:DeleteObject`（清理未使用图片）权限的子账号密钥 |
 | `WECHAT_TEMPLATE_*` | 五个订阅消息模板 ID：拒单、改时间、取消、开饭、认领 |
 | `WECHAT_TEMPLATE_FIELDS` | 模板关键词到通知字段的 JSON 映射，格式和可用字段见 `.env.example`；关键词不对时服务拒绝启动 |
 

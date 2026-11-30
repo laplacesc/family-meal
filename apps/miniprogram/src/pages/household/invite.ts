@@ -1,11 +1,8 @@
 import type { HouseholdSummary, InvitePreview } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
+import { errorMessage } from '../../services/format';
 
 const app = () => getApp<AppGlobal>();
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** Landing page of a shared invite card: preview whom the user joins, then confirm. */
 Page({
@@ -61,6 +58,7 @@ Page({
 
   enter(householdId: string) {
     app().session.setHouseholdId(householdId);
+    app().households.invalidate();
     wx.reLaunch({ url: '/pages/index/index' });
   },
 

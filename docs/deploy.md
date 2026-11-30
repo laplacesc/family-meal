@@ -1,12 +1,12 @@
 # 部署
 
-单台中国大陆云主机：nginx 终止 TLS，反向代理到本机 `127.0.0.1:3000` 的 Node 服务；PostgreSQL 16 同机运行。服务进程内每分钟跑一次调度（图片重检、待认领过期、通知发送），多实例部署时由 PostgreSQL advisory lock 保证同一轮只有一个实例执行。
+单台中国大陆云主机：nginx 终止 TLS，反向代理到本机 `127.0.0.1:3000` 的 Node 服务；PostgreSQL 16 同机运行。服务进程内每分钟跑一次调度（图片重检、待认领过期、通知发送、过期会话与未使用图片清理），多实例部署时由 PostgreSQL advisory lock 保证同一轮只有一个实例执行。
 
 ## 前置条件
 
 - 域名已完成 ICP 备案，并有该域名的 TLS 证书。小程序只允许请求已备案的 HTTPS 域名。
 - 小程序已完成主体认证，可以使用订阅消息与内容安全接口。
-- 腾讯云 COS 私有桶：**不开启版本控制**，开启「阻止公共访问」；子账号只授予该桶的 `cos:PostObject` 与 `cos:GetObject`。
+- 腾讯云 COS 私有桶：**不开启版本控制**，开启「阻止公共访问」；子账号只授予该桶的 `cos:PostObject`、`cos:GetObject` 与 `cos:DeleteObject`（定时清理 24 小时内未被引用的上传）。
 - 主机：Node.js 24+、pnpm 12（`corepack enable`）、PostgreSQL 16、nginx。
 
 ## 1. 数据库
@@ -96,6 +96,14 @@ server {
 | downloadFile 合法域名 | 同上（`<image>` 加载签名 URL） |
 
 「开发管理 → 开发设置 → 消息推送」：URL 填 `https://api.example.com/wechat/events`，Token 与 `WECHAT_EVENTS_TOKEN` 一致，消息加密方式选**明文模式**，数据格式选 **JSON**。保存时微信会以 GET 请求校验签名。
+
+「设置 → 服务内容声明 → 用户隐私保护指引」：声明以下用途，审核通过前相关接口会报错。小程序未监听 `wx.onNeedPrivacyAuthorization`，首次调用时由微信弹出官方隐私授权窗口，用户拒绝则该操作失败并给出提示，其余功能不受影响。
+
+| 信息 | 接口 | 用途 |
+|---|---|---|
+| 选中的照片或视频信息 | `wx.chooseMedia` | 上传菜品图片 |
+| 头像、昵称 | `<button open-type="chooseAvatar">`、`<input type="nickname">` | 设置家庭成员头像与昵称 |
+| 剪切板 | `wx.setClipboardData` | 复制邀请码 |
 
 「订阅消息」：为拒单、改时间、取消/过期、开饭、认领各选一个一次性订阅模板，把模板 ID 写入 `WECHAT_TEMPLATE_*`，再按模板详情里的关键词填写 `WECHAT_TEMPLATE_FIELDS`。字段规则见 `apps/server/.env.example`。改完重启服务。
 

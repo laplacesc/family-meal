@@ -32,6 +32,8 @@ export async function enqueueNotifications(tx: Tx, input: {
 }
 
 const MAX_ATTEMPTS = 3;
+/** Messages handled per scheduler tick; the rest wait for the next minute. */
+export const OUTBOX_BATCH_SIZE = 100;
 
 /** Runs under the scheduler's advisory lock; a pending message is tried once per tick. */
 export async function sendOutboxJob({ db, sender, templates, fields, now }: {
@@ -45,7 +47,8 @@ export async function sendOutboxJob({ db, sender, templates, fields, now }: {
     .from(notificationOutbox)
     .innerJoin(users, eq(users.id, notificationOutbox.userId))
     .where(eq(notificationOutbox.status, 'pending'))
-    .orderBy(asc(notificationOutbox.id));
+    .orderBy(asc(notificationOutbox.id))
+    .limit(OUTBOX_BATCH_SIZE);
 
   for (const { message, openid } of rows) {
     const row = eq(notificationOutbox.id, message.id);

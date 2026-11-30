@@ -1,5 +1,5 @@
 import type { ImageCheckStatus } from '@family-meal/shared';
-import { and, eq, inArray, lte } from 'drizzle-orm';
+import { and, eq, inArray, lte, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { users } from '../db/schema';
 import type { Tx } from '../households/locking';
@@ -8,6 +8,9 @@ import type { ContentChecker } from '../providers/wechat';
 import { dishes, dishRevisionImages, dishRevisions, images } from './schema';
 
 export const IMAGE_RECHECK_MS = 30 * 60 * 1000;
+/** Uploads nothing references after this long are deleted, row and object. */
+export const UNUSED_IMAGE_TTL_MS = 24 * 60 * 60 * 1000;
+const UNUSED_IMAGE_BATCH_SIZE = 100;
 export type ImageRow = typeof images.$inferSelect;
 
 export function imageVisibleUrl(
@@ -105,4 +108,39 @@ export async function applyImageVerdict(db: Database, traceId: string, checkStat
       }
     }
   });
+}
+
+/**
+ * Scheduler job: deletes images older than a day that no revision or avatar references. The row stays
+ * locked while the object is deleted, and revision saves and avatar changes share-lock the rows they
+ * reference, so an image cannot gain a reference mid-delete. A failed object delete keeps the row for
+ * the next run; an object already gone counts as deleted.
+ */
+export async function deleteUnusedImages(
+  { db, storage }: { db: Database; storage: Pick<ObjectStorage, 'delete'> },
+  now = new Date(),
+): Promise<number> {
+  const unused = and(
+    lte(images.createdAt, new Date(now.getTime() - UNUSED_IMAGE_TTL_MS)),
+    notExists(db.select({ one: sql`1` }).from(dishRevisionImages).where(eq(dishRevisionImages.imageId, images.id))),
+    notExists(db.select({ one: sql`1` }).from(users).where(eq(users.avatarImageId, images.id))),
+  );
+  const candidates = await db.select({ id: images.id }).from(images).where(unused).limit(UNUSED_IMAGE_BATCH_SIZE);
+  let deleted = 0;
+  for (const { id } of candidates) {
+    try {
+      deleted += await db.transaction(async tx => {
+        const [image] = await tx.select({ objectKey: images.objectKey }).from(images)
+          .where(and(eq(images.id, id), unused))
+          .for('update', { skipLocked: true });
+        if (!image) return 0;
+        await storage.delete(image.objectKey);
+        await tx.delete(images).where(eq(images.id, id));
+        return 1;
+      });
+    } catch {
+      // Left for the next run.
+    }
+  }
+  return deleted;
 }

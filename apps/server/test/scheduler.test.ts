@@ -31,6 +31,26 @@ describe('scheduler', () => {
     expect(calls).toEqual(['a@' + NOW.toISOString(), 'b@' + NOW.toISOString()]);
   });
 
+  it('runs a job with everyMs only once that much time has passed since its last run', async () => {
+    const calls: string[] = [];
+    let clock = NOW.getTime();
+    const scheduler = createScheduler({
+      db,
+      now: () => new Date(clock),
+      lockKey: freshKey(),
+      jobs: [
+        { name: 'often', run: async () => { calls.push('often'); } },
+        { name: 'hourly', everyMs: 3_600_000, run: async () => { calls.push('hourly'); } },
+      ],
+    });
+    await scheduler.tick();
+    clock += 59 * 60_000;
+    await scheduler.tick();
+    clock += 60_000;
+    await scheduler.tick();
+    expect(calls).toEqual(['often', 'hourly', 'often', 'often', 'hourly']);
+  });
+
   it('lets only one of two instances on the same database run jobs in a tick', async () => {
     const lockKey = freshKey();
     const hold = gate();

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ERROR_CODES } from '@family-meal/shared';
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt, lte } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
@@ -8,6 +8,8 @@ import { households, memberships, sessions, users } from '../db/schema';
 import { AppError } from '../errors';
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Sliding renewal writes at most once per this interval instead of on every request. */
+export const SESSION_RENEW_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 export interface AuthUser {
   id: string;
@@ -36,7 +38,7 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 export type AccessHook = (request: FastifyRequest) => Promise<void>;
 
 export interface Access {
-  /** Bearer-token auth with sliding 30-day renewal; sets `request.user`. 401 otherwise. */
+  /** Bearer-token auth with sliding 30-day renewal (written at most daily); sets `request.user`. 401 otherwise. */
   requireUser: AccessHook;
   /**
    * Authenticates, then requires an active membership in an open household named by `X-Household-Id`;
@@ -52,18 +54,21 @@ export function buildAccess(db: Database, now: () => Date): Access {
     const match = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '');
     if (!match) throw unauthorized();
     const at = now();
-    const [session] = await db
-      .update(sessions)
-      .set({ expiresAt: new Date(at.getTime() + SESSION_TTL_MS) })
-      .where(and(eq(sessions.tokenHash, hashToken(match[1]!)), gt(sessions.expiresAt, at)))
-      .returning({ userId: sessions.userId });
-    if (!session) throw unauthorized();
-    const [user] = await db
-      .select({ id: users.id, openid: users.openid, nickname: users.nickname })
-      .from(users)
-      .where(eq(users.id, session.userId));
-    if (!user) throw unauthorized();
-    request.user = user;
+    const tokenHash = hashToken(match[1]!);
+    const [row] = await db
+      .select({ id: users.id, openid: users.openid, nickname: users.nickname, expiresAt: sessions.expiresAt })
+      .from(sessions)
+      .innerJoin(users, eq(users.id, sessions.userId))
+      .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, at)));
+    if (!row) throw unauthorized();
+    const renewBefore = new Date(at.getTime() + SESSION_TTL_MS - SESSION_RENEW_INTERVAL_MS);
+    if (row.expiresAt < renewBefore) {
+      await db
+        .update(sessions)
+        .set({ expiresAt: new Date(at.getTime() + SESSION_TTL_MS) })
+        .where(and(eq(sessions.tokenHash, tokenHash), lt(sessions.expiresAt, renewBefore)));
+    }
+    request.user = { id: row.id, openid: row.openid, nickname: row.nickname };
   };
 
   const requireHousehold: AccessHook = async request => {
@@ -86,4 +91,10 @@ export function buildAccess(db: Database, now: () => Date): Access {
   };
 
   return { requireUser, requireHousehold };
+}
+
+/** Scheduler job: drop sessions that can no longer authenticate. */
+export async function deleteExpiredSessions(db: Database, at: Date): Promise<number> {
+  const removed = await db.delete(sessions).where(lte(sessions.expiresAt, at)).returning({ tokenHash: sessions.tokenHash });
+  return removed.length;
 }

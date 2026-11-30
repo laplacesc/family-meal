@@ -74,6 +74,10 @@ const activeMember = (householdId: string, userId: string) =>
 
 const inviteGone = () => new AppError(404, ERROR_CODES.NOT_FOUND, '邀请已失效');
 
+/** An owner-removed member may come back only through an invite created after the removal. */
+const predatesRemoval = (inviteCreatedAt: Date, removedAt: Date | null) =>
+  removedAt !== null && inviteCreatedAt <= removedAt;
+
 /**
  * Registers the account, household and invite routes and returns the access hooks they use. Call it before
  * `app.ready()`; other route modules must reuse the returned `Access` instead of calling `buildAccess` again.
@@ -146,7 +150,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
           eq(images.ownerId, id),
           eq(images.purpose, 'avatar'),
           ne(images.checkStatus, 'uploading'),
-        ));
+        )).for('share');
         if (!avatar) throw new AppError(422, ERROR_CODES.VALIDATION_FAILED, '请选择您已上传的头像');
       }
       await tx.update(users).set({ nickname, avatarImageId }).where(eq(users.id, id));
@@ -229,12 +233,13 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
   app.post('/households/:id/invites', { preHandler: access.requireHousehold }, async (request, reply) => {
     const householdId = pathHouseholdId(request, householdParams.parse(request.params).id);
     const token = randomBytes(24).toString('base64url');
-    const expiresAt = new Date(now().getTime() + INVITE_TTL_MS);
+    const createdAt = now();
+    const expiresAt = new Date(createdAt.getTime() + INVITE_TTL_MS);
     await db.transaction(async tx => {
       if (!(await lockOpenHousehold(tx, householdId))) throw notFound();
       const [member] = await tx.select({ userId: memberships.userId }).from(memberships).where(activeMember(householdId, request.user.id));
       if (!member) throw notFound();
-      await tx.insert(invites).values({ token, householdId, inviterId: request.user.id, expiresAt });
+      await tx.insert(invites).values({ token, householdId, inviterId: request.user.id, createdAt, expiresAt });
     });
     const body: InviteCreated = { token, expiresAt: expiresAt.toISOString() };
     return reply.code(201).send(body);
@@ -249,6 +254,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
         inviterId: users.id,
         inviterNickname: users.nickname,
         inviterAvatar: avatarColumns,
+        createdAt: invites.createdAt,
       })
       .from(invites)
       .innerJoin(households, eq(households.id, invites.householdId))
@@ -256,10 +262,12 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
       .leftJoin(images, eq(users.avatarImageId, images.id))
       .where(and(eq(invites.token, token), gt(invites.expiresAt, now()), isNull(households.closedAt)));
     if (!invite) throw inviteGone();
-    const [member] = await db
-      .select({ userId: memberships.userId })
+    const [membership] = await db
+      .select({ leftAt: memberships.leftAt, removedAt: memberships.removedAt })
       .from(memberships)
-      .where(activeMember(invite.householdId, request.user.id));
+      .where(and(eq(memberships.householdId, invite.householdId), eq(memberships.userId, request.user.id)));
+    if (membership?.leftAt && predatesRemoval(invite.createdAt, membership.removedAt)) throw inviteGone();
+    const member = membership && membership.leftAt === null ? membership : undefined;
     return {
       household: { id: invite.householdId, name: invite.householdName },
       inviter: { id: invite.inviterId, nickname: invite.inviterNickname, avatarUrl: avatarUrl(invite.inviterAvatar, request.user.id) },
@@ -278,20 +286,21 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
       if (!household) throw inviteGone();
       const at = now();
       const [invite] = await tx
-        .select({ token: invites.token })
+        .select({ createdAt: invites.createdAt })
         .from(invites)
         .where(and(eq(invites.token, token), gt(invites.expiresAt, at)));
       if (!invite) throw inviteGone();
       const [existing] = await tx
-        .select({ leftAt: memberships.leftAt })
+        .select({ leftAt: memberships.leftAt, removedAt: memberships.removedAt })
         .from(memberships)
         .where(and(eq(memberships.householdId, household.id), eq(memberships.userId, userId)));
       if (!existing) {
         await tx.insert(memberships).values({ householdId: household.id, userId, joinedAt: at });
       } else if (existing.leftAt) {
+        if (predatesRemoval(invite.createdAt, existing.removedAt)) throw inviteGone();
         await tx
           .update(memberships)
-          .set({ leftAt: null, isCook: false, isOwner: false, joinedAt: at })
+          .set({ leftAt: null, removedAt: null, isCook: false, isOwner: false, joinedAt: at })
           .where(and(eq(memberships.householdId, household.id), eq(memberships.userId, userId)));
       }
       const [summary] = await tx
@@ -326,7 +335,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
       const at = now();
       await tx
         .update(memberships)
-        .set({ leftAt: at, isOwner: false, isCook: false })
+        .set({ leftAt: at, removedAt: targetId === actorId ? null : at, isOwner: false, isCook: false })
         .where(activeMember(householdId, targetId));
       const [successor] = await tx
         .select({ userId: memberships.userId })

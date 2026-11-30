@@ -67,10 +67,11 @@ export async function selectMeal(db: QueryDb, householdId: string, mealId: strin
   return meal;
 }
 
-export async function selectMealViews(db: QueryDb, householdId: string, filter?: SQL, sort?: SQL[]) {
-  const rows = await db.select({ meal: meals, cookNickname: users.nickname }).from(meals)
+export async function selectMealViews(db: QueryDb, householdId: string, filter?: SQL, sort?: SQL[], limit?: number) {
+  const query = db.select({ meal: meals, cookNickname: users.nickname }).from(meals)
     .leftJoin(users, eq(users.id, meals.cookId)).where(and(eq(meals.householdId, householdId), filter))
     .orderBy(...(sort ?? []));
+  const rows = await (limit === undefined ? query : query.limit(limit));
   return rows.map(({ meal, cookNickname }) => viewMeal(meal, cookNickname));
 }
 

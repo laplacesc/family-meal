@@ -49,8 +49,15 @@ export class FakeObjectStorage implements ObjectStorage {
     return { url: 'https://fake-bucket.cos.test', fields: { key, 'Content-Type': contentType } };
   }
 
+  readonly deleted: string[] = [];
+
   signedGet(key: string): string {
     return `https://fake-bucket.cos.test/${key}?signed=1`;
+  }
+
+  delete(key: string): Promise<void> {
+    this.deleted.push(key);
+    return Promise.resolve();
   }
 }
 

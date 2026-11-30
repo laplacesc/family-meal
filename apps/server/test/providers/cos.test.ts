@@ -9,7 +9,7 @@ const config = {
   secretKey: 'exampleSecretKey',
 };
 const NOW_MS = 1_700_000_000_500;
-const KEY_TIME = '1700000000;1700003600';
+const KEY_TIME = '1699999200;1700004600';
 const HOST = 'examplebucket-1250000000.cos.ap-shanghai.myqcloud.com';
 
 const sha1 = (data: string) => createHash('sha1').update(data).digest('hex');
@@ -36,8 +36,8 @@ describe('createUpload', () => {
     expect(policy.conditions).toContainEqual({ 'x-cos-forbid-overwrite': 'true' });
   });
 
-  it('expires the policy and signature one hour after signing', () => {
-    expect(policy.expiration).toBe('2023-11-14T23:13:20.000Z');
+  it('starts the signature at the 30-minute window and keeps it valid an hour past the window', () => {
+    expect(policy.expiration).toBe('2023-11-14T23:30:00.000Z');
     expect(policy.conditions).toContainEqual({ 'q-sign-time': KEY_TIME });
     expect(upload.fields['q-key-time']).toBe(KEY_TIME);
   });
@@ -99,7 +99,21 @@ describe('signedGet', () => {
     }
   }
 
-  it('builds a one-hour signed URL on the bucket host', () => {
+  it('returns the same URL throughout a signing window and a new one after it', () => {
+    const at = (ms: number) => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(ms);
+      try {
+        return storage.signedGet('a.jpg');
+      } finally {
+        clock.mockRestore();
+      }
+    };
+    const windowStart = 1699999200_000;
+    expect(at(windowStart)).toBe(at(windowStart + 30 * 60 * 1000 - 1));
+    expect(at(windowStart + 30 * 60 * 1000)).not.toBe(at(windowStart));
+  });
+
+  it('builds a signed URL on the bucket host', () => {
     const url = signedUrl('households/h1/images/a.jpg');
     const query = url.searchParams;
     expect(url.protocol).toBe('https:');
@@ -117,15 +131,17 @@ describe('signedGet', () => {
     const key = "households/家/images/a b+c(1)!'*.jpg";
     const url = signedUrl(key);
     expect(url.pathname).toBe('/households/%E5%AE%B6/images/a%20b%2Bc%281%29%21%27%2A.jpg');
-    // Known HMAC-SHA1 vector from the COS canonical GET request with the raw key and Host header.
-    expect(url.searchParams.get('q-signature')).toBe('a4e185bd64f445cfeba737876559fe6f6f678c8d');
+    // COS canonical GET request over the raw key and Host header.
+    const httpString = `get\n/${key}\n\nhost=${HOST}\n`;
+    const expected = hmac(hmac(config.secretKey, KEY_TIME), `sha1\n${KEY_TIME}\n${sha1(httpString)}\n`);
+    expect(url.searchParams.get('q-signature')).toBe(expected);
     expect(decodeURIComponent(url.pathname.slice(1))).toBe(key);
   });
 
   it('percent-encodes ";" in the signature query values', () => {
     const url = signedUrl('a.jpg').href;
-    expect(url).toContain('q-sign-time=1700000000%3B1700003600');
-    expect(url).toContain('q-key-time=1700000000%3B1700003600');
+    expect(url).toContain('q-sign-time=1699999200%3B1700004600');
+    expect(url).toContain('q-key-time=1699999200%3B1700004600');
     expect(url).toContain('q-url-param-list=&');
   });
 
@@ -137,6 +153,36 @@ describe('signedGet', () => {
     for (const bad of ['', '/abs', 'a\u0000b', 'a/../b', 'a/./b']) {
       expect(() => storage.signedGet(bad), bad).toThrow();
     }
+  });
+});
+
+describe('delete', () => {
+  it('sends a signed DELETE for the object and accepts an already-missing key', async () => {
+    const calls: { url: string; method: string }[] = [];
+    let status = 204;
+    const deleting = createCosStorage(config, {
+      fetch: (url, init) => {
+        calls.push({ url, method: init.method });
+        return Promise.resolve({ ok: status < 300, status });
+      },
+    });
+    await deleting.delete('households/h1/images/a.jpg');
+    status = 404;
+    await deleting.delete('households/h1/images/a.jpg');
+    const url = new URL(calls[0]!.url);
+    expect(calls[0]!.method).toBe('DELETE');
+    expect(url.host).toBe(HOST);
+    expect(url.pathname).toBe('/households/h1/images/a.jpg');
+    expect(url.searchParams.get('q-header-list')).toBe('host');
+    const keyTime = url.searchParams.get('q-key-time')!;
+    const httpString = `delete\n/households/h1/images/a.jpg\n\nhost=${HOST}\n`;
+    expect(url.searchParams.get('q-signature'))
+      .toBe(hmac(hmac(config.secretKey, keyTime), `sha1\n${keyTime}\n${sha1(httpString)}\n`));
+  });
+
+  it('throws on other failures so the caller retries later', async () => {
+    const failing = createCosStorage(config, { fetch: () => Promise.resolve({ ok: false, status: 403 }) });
+    await expect(failing.delete('a.jpg')).rejects.toThrow('403');
   });
 });
 

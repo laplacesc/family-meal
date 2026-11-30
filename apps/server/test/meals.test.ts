@@ -1,5 +1,5 @@
 import { ERROR_CODES } from '@family-meal/shared';
-import type { HouseholdSummary, LoginResponse, MealDetail, MealView, OrderItemView, PrepList } from '@family-meal/shared';
+import type { HouseholdSummary, LoginResponse, MealDetail, MealListResponse, MealView, OrderItemView, PrepList } from '@family-meal/shared';
 import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -297,5 +297,27 @@ describe('listing', () => {
       method: 'POST', url: '/households', payload: { name: '别人家' }, headers: { authorization: `Bearer ${stranger.token}` },
     })).json<HouseholdSummary>();
     expect((await call(stranger, other.id, 'GET', `/meals/${sooner.id}`)).statusCode).toBe(404);
+  });
+
+  it('pages history newest first while every upcoming meal stays on the first page', async () => {
+    const ctx = await setup();
+    const upcoming = (await initiate(ctx.mom, ctx, { date: '2026-03-05', slot: 'dinner' })).json<MealView>();
+    const past: string[] = [];
+    for (const date of ['2026-03-02', '2026-03-03', '2026-03-04']) {
+      const meal = (await initiate(ctx.mom, ctx, { date, slot: 'lunch' })).json<MealView>();
+      await act(ctx.mom, ctx, meal.id, 'withdraw');
+      past.unshift(meal.id);
+    }
+    const page = async (query: string) => {
+      const res = await call(ctx.kid, ctx.householdId, 'GET', `/meals${query}`);
+      expect(res.statusCode, res.body).toBe(200);
+      return res.json<MealListResponse>();
+    };
+    const first = await page('?limit=2');
+    expect(first.meals.map(m => m.id)).toEqual([upcoming.id, past[0], past[1]]);
+    const second = await page(`?limit=2&cursor=${encodeURIComponent(first.nextCursor!)}`);
+    expect(second).toEqual({ meals: [expect.objectContaining({ id: past[2] })], nextCursor: null });
+    const bad = await call(ctx.kid, ctx.householdId, 'GET', '/meals?cursor=bm9wZQ');
+    expect(bad.statusCode).toBe(422);
   });
 });

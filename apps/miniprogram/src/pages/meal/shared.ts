@@ -1,6 +1,6 @@
-import type { MealSlot, MealStatus, MealView, OrderItemStatus } from '@family-meal/shared';
+import type { MealStatus, MealView, OrderItemStatus } from '@family-meal/shared';
+import { SLOT_LABELS } from '../../services/format';
 
-export const slotLabels: Record<MealSlot, string> = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' };
 const statusLabels: Record<MealStatus, string> = {
   pending_claim: '待认领', open: '点单中', locked: '已截单', served: '已开饭', cancelled: '已取消', expired: '已过期',
 };
@@ -29,13 +29,9 @@ export const mealTime = (expectedAt: string, timezone: string) => {
 export function presentMeal(meal: MealView, timezone: string) {
   return {
     ...meal,
-    slotLabel: slotLabels[meal.slot],
+    slotLabel: SLOT_LABELS[meal.slot],
     statusLabel: statusLabels[meal.status],
     timeLabel: mealTime(meal.expectedAt, timezone),
     cookLabel: meal.cookId ? (meal.cookNickname ?? '家庭成员') : '还没有负责厨师',
   };
-}
-
-export function errorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }

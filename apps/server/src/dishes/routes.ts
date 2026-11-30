@@ -11,27 +11,32 @@ import type {
   DishContent,
   DishDetail,
   DishImage,
+  DishListResponse,
   DishRevisionStatus,
   DishStatus,
   DishSummary,
   UploadStatus,
   UploadTicket,
 } from '@family-meal/shared';
-import { and, desc, eq, ilike, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNotNull, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
+import { reviews } from '../db/schema';
 import { AppError } from '../errors';
 import type { Access } from '../households/access';
 import { notFound } from '../households/access';
 import type { Tx } from '../households/locking';
 import { requireCleanText } from '../households/moderation';
+import { after, decodeCursor, descendingKeys, encodeCursor, keyText, withCursor } from '../pagination';
+import type { SortKey } from '../pagination';
 import type { ObjectStorage } from '../providers/cos';
 import type { ContentChecker } from '../providers/wechat';
 import { dishLastOrderedAt, dishRatings } from '../reviews/aggregates';
 import { deriveRevisionStatus, imageVisibleUrl, submitImageCheck } from './images';
 import type { ImageRow } from './images';
+import { orderItems } from '../meals/schema';
 import { dishRevisionImages, dishRevisions, dishes, images } from './schema';
 
 /** msg_sec_check / media_check_async scene 3 (论坛): dishes are posts shared with the household. */
@@ -93,7 +98,7 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
       objectKey = `households/${householdId}/dishes/${id}`;
     }
     const upload = storage.createUpload(objectKey, contentType);
-    await db.insert(images).values({ id, householdId, ownerId: request.user.id, purpose, objectKey });
+    await db.insert(images).values({ id, householdId, ownerId: request.user.id, purpose, objectKey, createdAt: now() });
     const ticket: UploadTicket = { imageId: id, upload };
     return reply.code(201).send(ticket);
   });
@@ -184,18 +189,39 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
 
   app.get('/dishes', { preHandler: access.requireHousehold }, async request => {
     const { householdId, isCook } = request.household;
-    const { q, sort } = dishListQuerySchema.parse(request.query);
+    const { q, sort, cursor, limit } = dishListQuerySchema.parse(request.query);
     const name = isCook ? sql<string>`coalesce(${published.name}, ${latest.name})` : published.name;
-    const rows = await db.select({ dish: dishes, published, latest }).from(dishes)
+    const ratingStats = db.select({
+      dishId: reviews.dishId,
+      average: sql<string>`round(avg(${reviews.rating}), 1)`.as('average'),
+      count: sql<number>`count(*)::int`.as('count'),
+    }).from(reviews).where(eq(reviews.householdId, householdId)).groupBy(reviews.dishId).as('rating_stats');
+    const orderStats = db.select({ dishId: orderItems.dishId, last: max(orderItems.createdAt).as('last_ordered_at') })
+      .from(orderItems).where(eq(orderItems.householdId, householdId)).groupBy(orderItems.dishId).as('order_stats');
+    // Unrated / never-ordered dishes sort after every other one; newest breaks ties.
+    const newest: SortKey[] = [[dishes.createdAt, 'timestamptz'], [dishes.id, 'uuid']];
+    const sortKeys: Record<typeof sort, SortKey[]> = {
+      newest,
+      rating: [[sql`coalesce(${ratingStats.average}, -1)`, 'numeric'], [sql`coalesce(${ratingStats.count}, 0)`, 'int'], ...newest],
+      recentlyOrdered: [[sql`coalesce(${orderStats.last}, '-infinity'::timestamptz)`, 'timestamptz'], ...newest],
+    };
+    const keys = sortKeys[sort];
+    const rows = await withCursor(() => db.select({ dish: dishes, published, latest, keys: keyText(keys) }).from(dishes)
       .leftJoin(published, eq(published.id, dishes.publishedRevisionId))
       .innerJoin(latest, eq(latest.id, dishes.latestRevisionId))
+      .leftJoin(ratingStats, eq(ratingStats.dishId, dishes.id))
+      .leftJoin(orderStats, eq(orderStats.dishId, dishes.id))
       .where(and(
         eq(dishes.householdId, householdId),
         isCook ? undefined : and(eq(dishes.listing, 'listed'), isNotNull(dishes.publishedRevisionId)),
         q ? ilike(name, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+        cursor ? after(keys, decodeCursor(cursor, keys)) : undefined,
       ))
-      .orderBy(desc(dishes.createdAt), desc(dishes.id));
-    const shown = rows.map(row => row.published ?? row.latest);
+      .orderBy(...descendingKeys(keys))
+      .limit(limit + 1));
+    const hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const shown = pageRows.map(row => row.published ?? row.latest);
     const covers = shown.length === 0 ? [] : await db.select({ revisionId: dishRevisionImages.revisionId, image: images })
       .from(dishRevisionImages)
       .innerJoin(images, eq(images.id, dishRevisionImages.imageId))
@@ -205,12 +231,12 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
         eq(dishRevisionImages.position, 0),
       ));
     const coverOf = new Map(covers.map(cover => [cover.revisionId, toDishImage(cover.image, request.user.id)]));
-    const dishIds = rows.map(row => row.dish.id);
+    const dishIds = pageRows.map(row => row.dish.id);
     const [ratings, lastOrdered] = await Promise.all([
       dishRatings(db, householdId, dishIds),
       dishLastOrderedAt(db, householdId, dishIds),
     ]);
-    const summaries: DishSummary[] = rows.map((row, index) => ({
+    const summaries: DishSummary[] = pageRows.map((row, index) => ({
       id: row.dish.id,
       status: deriveDishStatus(row.dish.listing, row.dish.publishedRevisionId, row.latest.status),
       name: shown[index]!.name,
@@ -221,19 +247,11 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
         ? row.latest.status as Exclude<DishRevisionStatus, 'approved'>
         : null,
     }));
-    if (sort === 'rating') {
-      summaries.sort((a, b) =>
-        (b.rating?.average ?? 0) - (a.rating?.average ?? 0) ||
-        (b.rating?.count ?? 0) - (a.rating?.count ?? 0));
-    } else if (sort === 'recentlyOrdered') {
-      summaries.sort((a, b) => {
-        if (a.lastOrderedAt === b.lastOrderedAt) return 0;
-        if (a.lastOrderedAt === null) return 1;
-        if (b.lastOrderedAt === null) return -1;
-        return a.lastOrderedAt < b.lastOrderedAt ? 1 : -1;
-      });
-    }
-    return { dishes: summaries };
+    const response: DishListResponse = {
+      dishes: summaries,
+      nextCursor: hasMore ? encodeCursor(pageRows.at(-1)!.keys) : null,
+    };
+    return response;
   });
 
   app.get('/dishes/:id', { preHandler: access.requireHousehold }, request => loadDetail(request, uuidParam(request, 'id')));
@@ -262,7 +280,9 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
         throw error;
       }
     }
-    const stepImageIds = body.steps.flatMap(step => step.imageId ? [step.imageId.toLowerCase()] : []);
+    // Image ids are compared lower-case everywhere; store them that way so reads find them.
+    const steps = body.steps.map(step => step.imageId ? { ...step, imageId: step.imageId.toLowerCase() } : step);
+    const stepImageIds = steps.flatMap(step => step.imageId ? [step.imageId] : []);
     const gallery = body.imageIds.map(id => id.toLowerCase());
     const allIds = [...new Set([...gallery, ...stepImageIds])];
 
@@ -287,7 +307,7 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
         name: body.name,
         description: body.description,
         ingredients: body.ingredients,
-        steps: body.steps,
+        steps,
         status,
         createdAt: now(),
       }).returning({ id: dishRevisions.id });

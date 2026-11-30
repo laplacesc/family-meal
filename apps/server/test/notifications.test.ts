@@ -7,10 +7,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { households, users } from '../src/db/schema';
 import { registerHouseholdRoutes } from '../src/households/routes';
-import { enqueueNotifications, sendOutboxJob } from '../src/notifications/outbox';
+import { OUTBOX_BATCH_SIZE, enqueueNotifications, sendOutboxJob } from '../src/notifications/outbox';
 import { parseTemplateFields, templateData } from '../src/notifications/template-fields';
 import type { TemplateFields } from '../src/notifications/template-fields';
-import { registerNotificationRoutes } from '../src/notifications/routes';
+import { MAX_SUBSCRIPTION_GRANTS, registerNotificationRoutes } from '../src/notifications/routes';
 import { notificationOutbox, subscriptionGrants } from '../src/notifications/schema';
 import { WechatError } from '../src/providers/wechat';
 import type { SubscribeMessage, SubscribeSender } from '../src/providers/wechat';
@@ -112,6 +112,14 @@ describe('POST /subscriptions', () => {
     expect(await remaining(user.id, 'meal_claimed')).toBeUndefined();
   });
 
+  it('stops banking grants at the cap', async () => {
+    const user = await login('sub-cap');
+    await grant(user.id, 'meal_served', MAX_SUBSCRIPTION_GRANTS - 1);
+    await subscribe(user.token, { accepted: ['meal_served'] });
+    await subscribe(user.token, { accepted: ['meal_served'] });
+    expect(await remaining(user.id, 'meal_served')).toBe(MAX_SUBSCRIPTION_GRANTS);
+  });
+
   it('counts a type listed twice in one request once, and accepts an empty list', async () => {
     const user = await login('sub-2');
     await subscribe(user.token, { accepted: ['meal_claimed', 'meal_claimed'] });
@@ -175,6 +183,23 @@ describe('enqueueNotifications', () => {
 });
 
 describe('sendOutboxJob', () => {
+  it('handles at most one batch per run', async () => {
+    const sender = new FakeSubscribeSender();
+    const mealId = randomUUID();
+    const recipients = await db.insert(users)
+      .values(Array.from({ length: OUTBOX_BATCH_SIZE + 1 }, () => ({ openid: `openid-${randomUUID()}` })))
+      .returning({ id: users.id });
+    await enqueue(await household(), mealId, 'meal_served', recipients.map(row => row.id));
+    const pending = async () => (await db.select().from(notificationOutbox)
+      .where(and(eq(notificationOutbox.mealId, mealId), eq(notificationOutbox.status, 'pending')))).length;
+
+    await send(sender);
+    expect(await pending()).toBeGreaterThanOrEqual(1);
+    await send(sender);
+    await send(sender);
+    expect(await pending()).toBe(0);
+  });
+
   it('sends with a grant: template, page, data mapping, grant deducted, row sent', async () => {
     const sender = new FakeSubscribeSender();
     const householdId = await household();

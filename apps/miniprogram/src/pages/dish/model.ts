@@ -1,4 +1,4 @@
-import type { DishRating, DishRevisionStatus, DishStatus, MealSlot } from '@family-meal/shared';
+import type { DishRating, DishRevisionStatus, DishStatus } from '@family-meal/shared';
 
 export type DishSort = 'newest' | 'rating' | 'recentlyOrdered';
 
@@ -25,16 +25,6 @@ export function revisionStatusText(status: DishRevisionStatus): string {
   return status === 'approved' ? '' : REVISION_STATUS_TEXT[status];
 }
 
-const SLOT_TEXT: Record<MealSlot, string> = {
-  breakfast: '早餐',
-  lunch: '午餐',
-  dinner: '晚餐',
-};
-
-export function formatSlot(slot: MealSlot): string {
-  return SLOT_TEXT[slot];
-}
-
 /** `YYYY-MM-DD` → `11月29日`; returns the input unchanged when it is not a calendar date. */
 export function formatDate(date: string): string {
   const [, month, day] = date.split('-');
@@ -59,8 +49,4 @@ export function ratingText(rating: DishRating | null): string {
 export function stars(rating: number): string {
   const full = Math.round(rating);
   return '★'.repeat(full) + '☆'.repeat(Math.max(0, 5 - full));
-}
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,7 +1,7 @@
 import type { DishContent, DishDetail, DishImage } from '@family-meal/shared';
 import { DISH_INGREDIENTS_MAX, DISH_MAX_IMAGES, DISH_STEPS_MAX } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { errorMessage } from './model';
+import { errorMessage } from '../../services/format';
 import { chooseImages, uploadImage } from './upload';
 
 type ImageState = 'uploading' | 'checking' | 'pass' | 'blocked';
@@ -72,13 +72,8 @@ Page({
   async load() {
     this.setData({ loading: true, error: '' });
     try {
-      const api = getApp<AppGlobal>().api;
-      const householdId = getApp<AppGlobal>().session.householdId;
-      const households = await api.request<{ households: Array<{ id: string; isCook: boolean }> }>({
-        path: '/households',
-      });
-      const isCook = households.households.find((household) => household.id === householdId)?.isCook ?? false;
-      if (!isCook) {
+      const { api, households } = getApp<AppGlobal>();
+      if (!(await households.current())?.isCook) {
         this.setData({ loading: false, ready: false, allow: false, error: '开启厨师身份后才能发布或编辑菜品' });
         return;
       }
@@ -326,6 +321,7 @@ Page({
       const detail = this.data.editing
         ? await api.request<DishDetail>({ path: `/dishes/${this.data.id}`, method: 'PUT', data: body })
         : await api.request<DishDetail>({ path: '/dishes', method: 'POST', data: body });
+      getApp<AppGlobal>().changes.touch('dishes');
       wx.showToast({ title: '已提交审核', icon: 'success' });
       wx.redirectTo({ url: `/pages/dish/detail?id=${encodeURIComponent(detail.id)}` });
     } catch (error) {

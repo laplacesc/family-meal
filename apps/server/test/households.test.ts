@@ -1,12 +1,12 @@
 import { ERROR_CODES } from '@family-meal/shared';
 import type { HouseholdMember, HouseholdSummary, InviteCreated, InvitePreview, LoginResponse } from '@family-meal/shared';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
 import { households, images, invites, memberships, sessions, users } from '../src/db/schema';
 import { applyImageVerdict } from '../src/dishes/images';
-import { hashToken } from '../src/households/access';
+import { deleteExpiredSessions, hashToken } from '../src/households/access';
 import { INVITE_TTL_MS, registerHouseholdRoutes } from '../src/households/routes';
 import type { Tx } from '../src/households/routes';
 import { WechatError } from '../src/providers/wechat';
@@ -169,6 +169,29 @@ describe('POST /auth/login (3.2)', () => {
     expect((await call(who, 'GET', '/me')).statusCode).toBe(200);
     const [row] = await db.select().from(sessions).where(eq(sessions.tokenHash, hashToken(who.token)));
     expect(row!.expiresAt).toEqual(new Date(clock.getTime() + 30 * DAY));
+  });
+
+  it('writes the renewal at most once a day', async () => {
+    const who = await login('renew-throttle');
+    const expiry = async () =>
+      (await db.select().from(sessions).where(eq(sessions.tokenHash, hashToken(who.token))))[0]!.expiresAt;
+    const issued = await expiry();
+    clock = new Date(clock.getTime() + 12 * 60 * 60 * 1000);
+    expect((await call(who, 'GET', '/me')).statusCode).toBe(200);
+    expect(await expiry()).toEqual(issued);
+    clock = new Date(clock.getTime() + 13 * 60 * 60 * 1000);
+    expect((await call(who, 'GET', '/me')).statusCode).toBe(200);
+    expect(await expiry()).toEqual(new Date(clock.getTime() + 30 * DAY));
+  });
+
+  it('deletes expired sessions', async () => {
+    const stale = await login('session-stale');
+    clock = new Date(clock.getTime() + 15 * DAY);
+    const fresh = await login('session-fresh');
+    clock = new Date(clock.getTime() + 15 * DAY + 1);
+    expect(await deleteExpiredSessions(db, clock)).toBeGreaterThanOrEqual(1);
+    const left = await db.select().from(sessions).where(inArray(sessions.tokenHash, [hashToken(stale.token), hashToken(fresh.token)]));
+    expect(left.map(row => row.tokenHash)).toEqual([hashToken(fresh.token)]);
   });
 });
 
@@ -411,6 +434,7 @@ describe('invites (3.6)', () => {
     expect((await call(member, 'DELETE', `/households/${household.id}/members/${member.id}`, undefined, household.id)).statusCode).toBe(204);
     clock = new Date(clock.getTime() + DAY);
     const back = await join(member, token);
+    expect(back.statusCode).toBe(200);
     expect(back.json()).toMatchObject({ isCook: false, isOwner: false });
     const rows = await db.select().from(memberships).where(eq(memberships.householdId, household.id));
     expect(rows).toHaveLength(2);
@@ -532,6 +556,25 @@ describe('leave and remove (3.8)', () => {
     }
     const [owned] = await db.select().from(memberships).where(and(eq(memberships.householdId, household.id), eq(memberships.userId, owner.id)));
     expect(owned).toMatchObject({ isOwner: true, leftAt: null });
+  });
+
+  it('refuses invites created before the removal, but accepts a newer one', async () => {
+    const { owner, member, household, token } = await pair('removed-rejoin');
+    clock = new Date(clock.getTime() + 60_000);
+    expect((await del(owner, household.id, member.id)).statusCode).toBe(204);
+    clock = new Date(clock.getTime() + 60_000);
+    for (const res of [await call(member, 'GET', `/invites/${token}`), await join(member, token)]) {
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.message).toBe('邀请已失效');
+    }
+    expect((await call(member, 'GET', `/households/${household.id}/members`, undefined, household.id)).statusCode).toBe(404);
+
+    const fresh = await invite(owner, household.id);
+    expect((await call(member, 'GET', `/invites/${fresh.token}`)).json<InvitePreview>().isMember).toBe(false);
+    const back = await join(member, fresh.token);
+    expect(back.statusCode).toBe(200);
+    // The old invite still works for people who were never removed.
+    expect((await join(await login('removed-rejoin-new'), token)).statusCode).toBe(200);
   });
 
   it('forbids non-owners from removing others and hides unknown targets', async () => {

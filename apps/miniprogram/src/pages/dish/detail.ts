@@ -1,11 +1,10 @@
 import { ingredientAmount } from '@family-meal/shared';
 import type { DishDetail, Review } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
+import { SLOT_LABELS, errorMessage } from '../../services/format';
 import {
   DISH_STATUS_TEXT,
-  errorMessage,
   formatDate,
-  formatSlot,
   ratingText,
   revisionStatusText,
   stars,
@@ -89,15 +88,13 @@ Page({
   async load() {
     this.setData({ loading: true, error: '' });
     try {
-      const api = getApp<AppGlobal>().api;
-      const householdId = getApp<AppGlobal>().session.householdId;
-      const [households, detail, reviews] = await Promise.all([
-        api.request<{ households: Array<{ id: string; isCook: boolean }> }>({ path: '/households' }),
+      const { api, households } = getApp<AppGlobal>();
+      const [household, detail, reviews] = await Promise.all([
+        households.current(),
         api.request<DishDetail>({ path: `/dishes/${this.data.id}` }),
         api.request<{ reviews: Review[] }>({ path: `/dishes/${this.data.id}/reviews` }),
       ]);
-      const isCook = households.households.find((household) => household.id === householdId)?.isCook ?? false;
-      this.applyDetail(detail, reviews.reviews, isCook);
+      this.applyDetail(detail, reviews.reviews, household?.isCook ?? false);
     } catch (error) {
       this.setData({ loading: false, ready: false, error: errorMessage(error) });
     }
@@ -139,7 +136,7 @@ Page({
       author: review.author.nickname ?? '家人',
       starsText: stars(review.rating),
       text: review.text ?? '',
-      meal: `${formatDate(review.meal.date)} ${formatSlot(review.meal.slot)}`,
+      meal: `${formatDate(review.meal.date)} ${SLOT_LABELS[review.meal.slot]}`,
     };
   },
 
@@ -181,6 +178,7 @@ Page({
         method: 'PUT',
         data: { listing },
       });
+      getApp<AppGlobal>().changes.touch('dishes');
       this.setData({
         badge: badgeFor(detail),
         listing: detail.status === 'unlisted' ? 'unlisted' : 'listed',

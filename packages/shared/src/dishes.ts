@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { pageQuerySchema } from './pagination';
+import type { Page } from './pagination';
 import { ingredientSchema, recipeStepSchema } from './schemas';
 import type { Ingredient } from './schemas';
 
@@ -53,8 +55,8 @@ export type DishBody = z.input<typeof dishBodySchema>;
 export const dishListingBodySchema = z.object({ listing: z.enum(['listed', 'unlisted']) });
 
 export const DISH_SORTS = ['newest', 'rating', 'recentlyOrdered'] as const;
-/** GET /dishes?q=&sort= */
-export const dishListQuerySchema = z.object({
+/** GET /dishes?q=&sort=&cursor=&limit= */
+export const dishListQuerySchema = pageQuerySchema.extend({
   q: z.string().trim().max(DISH_NAME_MAX).optional(),
   sort: z.enum(DISH_SORTS).default('newest'),
 });
@@ -94,7 +96,14 @@ export interface DishRating {
   count: number;
 }
 
-/** GET /dishes → `{dishes: DishSummary[]}`. Members only get `listed` dishes. */
+/**
+ * GET /dishes, one page in `sort` order: newest first; rating by average then count (unrated last);
+ * recentlyOrdered by last order time (never ordered last). Ties fall back to newest. Members only get `listed` dishes.
+ */
+export interface DishListResponse extends Page {
+  dishes: DishSummary[];
+}
+
 export interface DishSummary {
   id: string;
   status: DishStatus;

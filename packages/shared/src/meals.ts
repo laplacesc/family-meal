@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { MEAL_SLOTS } from './constants';
 import type { MealSlot } from './constants';
+import { pageQuerySchema } from './pagination';
+import type { Page } from './pagination';
 
 /** HH:mm in the household timezone. */
 export const mealTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -97,7 +99,13 @@ export interface PrepList {
   lines: PrepLine[];
 }
 
-export interface MealListResponse {
-  /** Non-terminal meals (pending_claim/open/locked) ascending by expected_at, then terminal meals descending. */
+/** GET /meals?cursor=&limit= */
+export const mealListQuerySchema = pageQuerySchema;
+
+export interface MealListResponse extends Page {
+  /**
+   * First page (no cursor): every non-terminal meal (pending_claim/open/locked) ascending by expected_at,
+   * then up to `limit` terminal meals newest first. Later pages hold only further terminal meals.
+   */
   meals: MealView[];
 }

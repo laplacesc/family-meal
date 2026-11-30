@@ -19,7 +19,7 @@ export const sessions = pgTable('sessions', {
   tokenHash: text('token_hash').primaryKey(),
   userId: uuid('user_id').notNull().references(() => users.id),
   expiresAt: at('expires_at').notNull(),
-});
+}, table => [index('sessions_by_expires_at').on(table.expiresAt)]);
 
 export const households = pgTable('households', {
   id: uuid().defaultRandom().primaryKey(),
@@ -36,6 +36,8 @@ export const memberships = pgTable('memberships', {
   isOwner: boolean('is_owner').notNull().default(false),
   joinedAt: at('joined_at').notNull().defaultNow(),
   leftAt: at('left_at'),
+  /** Set when an owner removed this member; only invites created afterwards let them back in. */
+  removedAt: at('removed_at'),
 }, table => [
   primaryKey({ columns: [table.householdId, table.userId] }),
   uniqueIndex('memberships_one_owner').on(table.householdId).where(sql`${table.isOwner} and ${table.leftAt} is null`),
@@ -46,6 +48,7 @@ export const invites = pgTable('invites', {
   token: text().primaryKey(),
   householdId: uuid('household_id').notNull().references(() => households.id),
   inviterId: uuid('inviter_id').notNull().references(() => users.id),
+  createdAt: at('created_at').notNull().defaultNow(),
   expiresAt: at('expires_at').notNull(),
 });
 
