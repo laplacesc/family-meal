@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={theme:{extend:{colors:{porcelain:'#F4F6FA',glaze:'#FFFFFF',cobalt:'#2B4C9B','on-cobalt':'#FFFFFF',ink:'#1C2333',mist:'#6B7385','mist-hairline':'#DDE3EE','soy-amber':'#C98A1B',scallion:'#4E8B5A',chili:'#B8432F',surface:'#F4F6FA','on-surface':'#1C2333',primary:'#2B4C9B','on-primary':'#FFFFFF','secondary-container':'#FFFFFF','on-secondary-container':'#1C2333'},fontFamily:{sans:['-apple-system','BlinkMacSystemFont','PingFang SC','Hiragino Sans GB','Microsoft YaHei','sans-serif']}}}}</script><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#F4F6FA;color:#1C2333;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB',sans-serif;-webkit-font-smoothing:antialiased;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style></head><body class="bg-porcelain text-ink flex flex-col min-h-screen"><header class="fixed top-0 inset-x-0 z-50 bg-porcelain/90 backdrop-blur-xl pt-safe shadow-[0_1px_8px_rgba(0,0,0,0.03)]"><div class="h-14 px-4 flex items-center justify-between relative"><button aria-label="返回" class="w-11 h-11 flex items-center justify-center text-ink rounded-full hover:bg-mist-hairline/40 transition-colors" onclick="history.back()"><span class="material-symbols-outlined text-[22px]">arrow_back_ios_new</span></button><h1 class="text-[17px] font-medium tracking-tight text-ink absolute left-1/2 -translate-x-1/2 pointer-events-none select-none">Dish Details</h1><div class="flex items-center gap-2"><div class="flex items-center h-8 px-2.5 rounded-full bg-glaze/90 border border-mist-hairline text-ink"><button class="w-6 h-6 flex items-center justify-center text-ink hover:opacity-75 transition-opacity"><span class="material-symbols-outlined text-[16px]">more_horiz</span></button><div class="w-[1px] h-3.5 bg-mist-hairline mx-1.5"></div><button class="w-6 h-6 flex items-center justify-center text-ink hover:opacity-75 transition-opacity"><span class="material-symbols-outlined text-[15px]">adjust</span></button></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-14 pb-safe bg-porcelain"><div class="flex flex-col w-full px-4 pt-2 pb-24">
+<!-- 1. Top Hero Section: Porcelain Bowl Presentation -->
+<div class="flex flex-col items-center justify-center pt-2 pb-4">
+<!-- Blue-and-White Bowl Signature Frame -->
+<div class="relative w-52 h-52 rounded-full p-[3px] bg-[#2B4C9B] flex items-center justify-center">
+<div class="w-full h-full rounded-full p-[2px] bg-white flex items-center justify-center overflow-hidden">
+<div class="relative w-full h-full rounded-full overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Top-down overhead culinary close-up shot of Chinese braised pork ribs (Hongshao Paigu) garnished with chopped scallions and toasted white sesame seeds in a traditional blue-and-white porcelain bowl on a rustic warm wooden tabletop with chopsticks and spoon." src="https://lh3.googleusercontent.com/aida-public/AB6AXuANMvSL5UsopIwrIdbXt0NKEPy7jVUTHACYxmFANul5okNkATszWZUqhBtylt1roC_b668E2zYfVsNy55v-8VKBFnsytqhevhayWrOSyEEeZe3CRUOCtl-L413cpme1pitslRG46LDhhmJPzbAlX_2JEeEUCqwo10NHvEfHfKCO76k2cgRiNStZwmjDQ7f7g-HuVYjmbXw3Aqbapxkk0ZZpE2U_pNTQyNqn3PpZXLG_-jSLw6pyzh8pE2YvX5uN8Q"/>
+</div>
+</div>
+<!-- Subtle concentric ceramic inner accent -->
+<div class="absolute inset-[6px] rounded-full border border-white/40 pointer-events-none"></div>
+</div>
+<!-- Carousel Dots -->
+<div class="flex items-center justify-center gap-1.5 mt-3">
+<span class="w-4 h-1.5 rounded-full bg-[#2B4C9B] transition-all"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#DDE3EE]"></span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#DDE3EE]"></span>
+</div>
+</div>
+<!-- 2. Dish Title & Info Sheet -->
+<div class="bg-white rounded-[12px] border border-[#DDE3EE] p-4 mb-3 flex flex-col items-center text-center">
+<h2 class="text-2xl font-bold tracking-tight text-[#1A2138] mb-1.5">红烧排骨</h2>
+<div class="flex items-center justify-center gap-1.5 mb-3">
+<div class="flex items-center text-[#F59E0B] text-base leading-none">
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[17px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+<span class="text-sm text-[#63708A] font-medium leading-none">4.8 · 12 条评价</span>
+</div>
+<div class="w-full pt-3 border-t border-[#F0F3F8]">
+<p class="text-sm text-[#4B5563] leading-relaxed text-center">
+        妈妈的拿手菜，冰糖炒色，小火慢炖四十分钟。
+      </p>
+</div>
+</div>
+<!-- 3. Sheet: 用料 (Ingredients) -->
+<div class="bg-white rounded-[12px] border border-[#DDE3EE] p-4 mb-3">
+<div class="border-b border-[#F0F3F8] pb-2 mb-3 flex items-center justify-between">
+<span class="font-medium text-base text-[#1A2138]">用料</span>
+<span class="text-xs text-[#63708A]">共 5 种食材</span>
+</div>
+<div class="flex flex-col space-y-2.5 text-sm">
+<div class="flex items-center justify-between py-0.5">
+<span class="text-[#1A2138]">猪肋排</span>
+<span class="text-[#63708A] font-medium">500 克</span>
+</div>
+<div class="w-full h-[1px] bg-[#F8FAFC]"></div>
+<div class="flex items-center justify-between py-0.5">
+<span class="text-[#1A2138]">冰糖</span>
+<span class="text-[#63708A] font-medium">15 克</span>
+</div>
+<div class="w-full h-[1px] bg-[#F8FAFC]"></div>
+<div class="flex items-center justify-between py-0.5">
+<span class="text-[#1A2138]">生抽</span>
+<span class="text-[#63708A] font-medium">2 勺</span>
+</div>
+<div class="w-full h-[1px] bg-[#F8FAFC]"></div>
+<div class="flex items-center justify-between py-0.5">
+<span class="text-[#1A2138]">老抽</span>
+<span class="text-[#63708A] font-medium">1 勺</span>
+</div>
+<div class="w-full h-[1px] bg-[#F8FAFC]"></div>
+<div class="flex items-center justify-between py-0.5">
+<span class="text-[#1A2138]">姜</span>
+<span class="text-[#63708A] font-medium">适量</span>
+</div>
+</div>
+</div>
+<!-- 4. Sheet: 步骤 (Steps) -->
+<div class="bg-white rounded-[12px] border border-[#DDE3EE] p-4 mb-3">
+<div class="border-b border-[#F0F3F8] pb-2 mb-3">
+<span class="font-medium text-base text-[#1A2138]">步骤</span>
+</div>
+<div class="space-y-4">
+<!-- Step 1 -->
+<div class="flex items-start gap-3">
+<div class="w-6 h-6 rounded-full bg-[#2B4C9B] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+          1
+        </div>
+<p class="text-sm text-[#1A2138] leading-relaxed pt-0.5">
+          排骨冷水下锅焯水，撇去浮沫。
+        </p>
+</div>
+<!-- Step 2 -->
+<div class="flex items-start gap-3">
+<div class="w-6 h-6 rounded-full bg-[#2B4C9B] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+          2
+        </div>
+<div class="flex-1 min-w-0">
+<p class="text-sm text-[#1A2138] leading-relaxed pt-0.5">
+            少油小火炒化冰糖，下排骨翻炒上色。
+          </p>
+<div class="mt-2.5 rounded-[8px] border border-[#DDE3EE] overflow-hidden w-full bg-[#F4F6FA]">
+<img alt="少油小火炒化冰糖，下排骨翻炒上色" class="w-full max-h-36 object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBOKJLpwmMcrjqy0uGnSJxh0PNcz68KjtUMs030DsrIomrTuby6T0Y7jR35iD2eYMMXYHUtMyqBtKaVTZ0EJJZFcfilgx2p61vvUBqtVq2joVB5giyfKohStkLCTbTlEIVAv7522SgiNU5rEFcfAaUgSzM9zCgLw_BTtydYIMuNk2p6p-790BB-7wtJtA1o83Xiq2aEZOnZyXPr2E8zUKQd7oVLmAgtOC0-PN2OIE61CxgpfA3CR1lbKfYyVyzLVw"/>
+</div>
+</div>
+</div>
+<!-- Step 3 -->
+<div class="flex items-start gap-3">
+<div class="w-6 h-6 rounded-full bg-[#2B4C9B] text-white flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
+          3
+        </div>
+<p class="text-sm text-[#1A2138] leading-relaxed pt-0.5">
+          加开水没过排骨，小火炖 40 分钟后收汁。
+        </p>
+</div>
+</div>
+</div>
+<!-- 5. Sheet: 评价 (Reviews) -->
+<div class="bg-white rounded-[12px] border border-[#DDE3EE] p-4 mb-2">
+<div class="border-b border-[#F0F3F8] pb-2 mb-3 flex items-center justify-between">
+<span class="font-medium text-base text-[#1A2138]">评价</span>
+<span class="text-xs text-[#63708A]">家庭食客反馈</span>
+</div>
+<div class="space-y-3.5">
+<!-- Review 1 -->
+<div class="pb-3 border-b border-[#F8FAFC]">
+<div class="flex items-center justify-between mb-1">
+<span class="text-sm font-medium text-[#1A2138]">小宇</span>
+<div class="flex text-[#F59E0B]">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+</div>
+</div>
+<p class="text-sm text-[#1A2138] mb-1">酱汁好下饭</p>
+<span class="text-xs text-[#8C98AC]">11月29日 晚饭</span>
+</div>
+<!-- Review 2 -->
+<div>
+<div class="flex items-center justify-between mb-1">
+<span class="text-sm font-medium text-[#1A2138]">爸爸</span>
+<div class="flex text-[#F59E0B]">
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px]" style="font-variation-settings: 'FILL' 1;">star</span>
+<span class="material-symbols-outlined text-[15px] text-[#DDE3EE]">star</span>
+</div>
+</div>
+<p class="text-sm text-[#1A2138]">有点甜</p>
+</div>
+</div>
+</div>
+<!-- 6. Bottom Sticky Action Row -->
+<div class="fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#DDE3EE] px-4 py-3 pb-safe flex items-center gap-3">
+<button class="flex-1 bg-white border border-[#2B4C9B] text-[#2B4C9B] rounded-[12px] h-11 text-center font-medium text-sm flex items-center justify-center active:bg-[#2B4C9B]/5 transition-colors" type="button">
+      编辑
+    </button>
+<button class="flex-1 bg-[#F4F6FA] border border-[#DDE3EE] text-[#63708A] rounded-[12px] h-11 text-center font-medium text-sm flex items-center justify-center active:bg-[#EAEFF7] transition-colors" type="button">
+      下架
+    </button>
+</div>
+</div></main></body></html>

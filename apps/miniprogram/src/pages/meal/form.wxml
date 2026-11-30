@@ -1,23 +1,38 @@
 <view class="screen">
-  <view wx:if="{{loading}}" class="muted">正在读取家庭…</view>
+  <view wx:if="{{loading}}" class="muted state">正在读取家庭…</view>
   <view wx:elif="{{!ready}}" class="card">
     <view class="error" role="alert">{{error}}</view>
     <button class="secondary" bindtap="load">重新加载</button>
   </view>
   <view wx:else class="card">
-    <view class="title">{{opening ? '开放点单' : '发起餐次'}}</view>
+    <view class="title form-title">{{opening ? '开放点单' : '发起餐次'}}</view>
     <view class="muted">{{householdName}} · {{opening ? '你将负责这顿饭' : '发起后，家人就可以点菜'}}</view>
-    <picker class="meal-field" mode="date" value="{{date}}" start="{{minDate}}" disabled="{{busy}}" bindchange="setDate">
-      <view class="row"><text>日期</text><text>{{date}}</text></view>
+
+    <picker class="field" mode="date" value="{{date}}" start="{{minDate}}" disabled="{{busy}}" bindchange="setDate">
+      <view class="row"><text>日期</text><text class="field-value">{{date}} ›</text></view>
     </picker>
-    <picker class="meal-field" mode="selector" range="{{slots}}" value="{{slotIndex}}" disabled="{{busy}}" bindchange="setSlot">
-      <view class="row"><text>时段</text><text>{{slots[slotIndex]}}</text></view>
+
+    <view class="field">
+      <view class="field-label">时段</view>
+      <view class="segments">
+        <view
+          wx:for="{{slots}}"
+          wx:key="*this"
+          class="segment {{slotIndex === index ? 'segment-active' : ''}}"
+          data-index="{{index}}"
+          bindtap="pickSlot"
+        >{{item}}</view>
+      </view>
+    </view>
+
+    <picker class="field" mode="time" value="{{time || defaultTime}}" disabled="{{busy}}" bindchange="setTime">
+      <view class="row"><text>预计开饭</text><text class="field-value">{{time || defaultTime}}{{time ? '' : '（默认）'}} ›</text></view>
     </picker>
-    <picker class="meal-field" mode="time" value="{{time || defaultTime}}" disabled="{{busy}}" bindchange="setTime">
-      <view class="row"><text>预计开饭</text><text>{{time || defaultTime}}{{time ? '' : '（默认）'}}</text></view>
-    </picker>
-    <button wx:if="{{time}}" class="secondary" disabled="{{busy}}" bindtap="useDefaultTime">使用默认时间</button>
+    <view wx:if="{{time}}" class="reset-row">
+      <text class="reset-link" bindtap="useDefaultTime">使用默认时间</text>
+    </view>
+
     <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
-    <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{opening ? '开放点单' : '发起餐次'}}</button>
+    <button class="primary submit" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{opening ? '开放点单' : '发起餐次'}}</button>
   </view>
 </view>

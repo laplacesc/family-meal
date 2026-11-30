@@ -12,9 +12,9 @@
   ],
   "window": {
     "navigationBarTitleText": "家常饭",
-    "navigationBarBackgroundColor": "#f7f3ea",
+    "navigationBarBackgroundColor": "#f4f6fa",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f3ea"
+    "backgroundColor": "#f4f6fa"
   },
   "lazyCodeLoading": "requiredComponents",
   "sitemapLocation": "sitemap.json"

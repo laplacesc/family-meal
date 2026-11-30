@@ -1,4 +1,4 @@
-<view class="screen">
+<view class="screen {{isCook ? 'with-bar' : ''}}">
   <view class="search-bar">
     <input
       class="search-input"
@@ -8,7 +8,7 @@
       bindinput="onQueryInput"
       bindconfirm="onSearch"
     />
-    <button wx:if="{{query}}" class="secondary mini" size="mini" bindtap="onClearQuery">清除</button>
+    <text wx:if="{{query}}" class="clear-link" bindtap="onClearQuery">清除</text>
   </view>
 
   <view class="sort-row">
@@ -32,31 +32,35 @@
     {{query ? '没有找到匹配的菜品' : '还没有菜品'}}
   </view>
 
-  <view wx:else class="dish-list">
-    <view
-      wx:for="{{dishes}}"
-      wx:key="id"
-      class="dish-card"
-      data-id="{{item.id}}"
-      bindtap="onOpenDish"
-    >
-      <image wx:if="{{item.coverUrl}}" class="dish-cover" src="{{item.coverUrl}}" mode="aspectFill" />
-      <view wx:else class="dish-cover dish-cover-empty">暂无图片</view>
-      <view class="dish-info">
-        <view class="dish-head">
-          <text class="title dish-name">{{item.name}}</text>
-          <text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text>
+  <block wx:else>
+    <view class="dish-grid">
+      <view
+        wx:for="{{dishes}}"
+        wx:key="id"
+        class="dish-card {{item.badge ? 'dish-card-flagged' : ''}}"
+        hover-class="dish-card-pressed"
+        data-id="{{item.id}}"
+        bindtap="onOpenDish"
+      >
+        <text wx:if="{{item.badge}}" class="badge">{{item.badge}}</text>
+        <view class="bowl dish-bowl">
+          <image wx:if="{{item.coverUrl}}" class="bowl-img" src="{{item.coverUrl}}" mode="aspectFill" lazy-load />
+          <view wx:else class="bowl-empty">暂无图片</view>
         </view>
-        <text class="muted">{{item.rating}}</text>
-        <text wx:if="{{item.lastOrdered}}" class="muted">{{item.lastOrdered}}</text>
+        <text class="dish-name">{{item.name}}</text>
+        <view class="dish-rating">
+          <text wx:if="{{item.rated}}" class="stars">★</text>
+          <text class="muted">{{item.rating}}</text>
+        </view>
+        <text wx:if="{{item.lastOrdered}}" class="muted dish-last">{{item.lastOrdered}}</text>
       </view>
     </view>
     <view wx:if="{{loadingMore}}" class="muted state">正在读取更多…</view>
     <view wx:elif="{{moreError}}" class="error state" bindtap="loadMore">{{moreError}}（点此重试）</view>
     <view wx:elif="{{nextCursor}}" class="muted state" bindtap="loadMore">上拉或点此加载更多</view>
-  </view>
+  </block>
 
-  <view wx:if="{{isCook}}" class="fab">
+  <view wx:if="{{isCook}}" class="bottom-bar">
     <button class="primary" bindtap="onCreate">发布菜品</button>
   </view>
 </view>

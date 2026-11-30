@@ -1,4 +1,4 @@
-<view class="screen">
+<view class="screen with-bar">
   <view wx:if="{{loading}}" class="muted state">加载中…</view>
 
   <view wx:elif="{{!allow || error}}" class="error state">
@@ -7,7 +7,7 @@
   </view>
 
   <block wx:else>
-    <view class="card dish-section">
+    <view class="card">
       <input
         class="input"
         value="{{name}}"
@@ -25,7 +25,7 @@
       />
     </view>
 
-    <view class="card dish-section">
+    <view class="card">
       <view class="section-head">
         <text class="section-title">图片（{{gallery.length}}/9）</text>
         <button class="secondary mini" size="mini" disabled="{{!canAddImage}}" bindtap="onAddImages">添加图片</button>
@@ -34,6 +34,7 @@
       <view class="gallery-grid">
         <view wx:for="{{gallery}}" wx:key="key" class="tile">
           <image class="tile-image" src="{{item.url}}" mode="aspectFill" />
+          <text wx:if="{{index === 0}}" class="tile-cover">封面</text>
           <text wx:if="{{item.state !== 'pass'}}" class="tile-state {{item.state === 'blocked' ? 'tile-blocked' : ''}}">
             {{item.state === 'uploading' ? '上传中…' : item.state === 'checking' ? '检测中…' : '未通过'}}
           </text>
@@ -46,7 +47,7 @@
       </view>
     </view>
 
-    <view class="card dish-section">
+    <view class="card">
       <view class="section-head">
         <text class="section-title">用料（{{ingredients.length}}/50）</text>
         <button class="secondary mini" size="mini" disabled="{{!canAddIngredient}}" bindtap="onAddIngredient">添加用料</button>
@@ -85,7 +86,7 @@
       </view>
     </view>
 
-    <view class="card dish-section">
+    <view class="card">
       <view class="section-head">
         <text class="section-title">步骤（{{steps.length}}/30）</text>
         <button class="secondary mini" size="mini" disabled="{{!canAddStep}}" bindtap="onAddStep">添加步骤</button>
@@ -116,7 +117,7 @@
 
     <view class="note muted">提交后将进行内容审核，通过后对成员可见。</view>
 
-    <view class="actions">
+    <view class="bottom-bar">
       <button class="primary" disabled="{{saving}}" bindtap="onSubmit">{{saving ? '提交中…' : '提交审核'}}</button>
     </view>
   </block>

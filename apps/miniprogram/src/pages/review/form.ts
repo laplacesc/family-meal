@@ -2,7 +2,8 @@ import type { MealDetail, Review, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import { SLOT_LABELS, errorMessage } from '../../services/format';
 
-const ratingLabels = ['⭐', '⭐⭐', '⭐⭐⭐', '⭐⭐⭐⭐', '⭐⭐⭐⭐⭐'];
+/** One word per star count, shown under the star row. */
+const ratingLabels = ['不合口味', '一般', '还不错', '好吃', '特别好吃'];
 
 Page({
   data: {
@@ -15,6 +16,7 @@ Page({
     householdId: '',
 
     dishName: '',
+    coverUrl: '',
     mealDate: '',
     slotLabel: '',
     ratingLabels,
@@ -54,7 +56,7 @@ Page({
         ? { id: existing.id, rating: existing.rating, text: existing.text ?? '' }
         : null;
       this.setData({
-        ready: true, householdId, dishName: item.dishName,
+        ready: true, householdId, dishName: item.dishName, coverUrl: item.coverUrl ?? '',
         mealDate: meal.date, slotLabel: SLOT_LABELS[meal.slot],
         ratingIndex: (own?.rating ?? 5) - 1, text: own?.text ?? '',
         editing: own !== null, reviewId: own?.id ?? '',
@@ -66,8 +68,10 @@ Page({
     }
   },
 
-  setRating(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    this.setData({ ratingIndex: Number(event.detail.value) });
+  setRating(event: WechatMiniprogram.BaseEvent<Record<string, never>, { index: number }>) {
+    if (this.data.busy) return;
+    const ratingIndex = Number(event.currentTarget.dataset.index);
+    if (ratingIndex >= 0 && ratingIndex < ratingLabels.length) this.setData({ ratingIndex });
   },
   setText(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     this.setData({ text: event.detail.value });

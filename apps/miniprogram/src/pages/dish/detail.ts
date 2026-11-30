@@ -62,6 +62,7 @@ Page({
     ingredients: [] as IngredientView[],
     steps: [] as StepView[],
     rating: '',
+    rated: false,
     reviews: [] as ReviewView[],
     listing: 'listed' as 'listed' | 'unlisted',
     listingBusy: false,
@@ -125,6 +126,7 @@ Page({
         imageUrl: step.image?.url ?? null,
       })),
       rating: ratingText(detail.rating),
+      rated: detail.rating !== null,
       reviews: reviews.map((review) => this.toReview(review)),
       listing: detail.status === 'unlisted' ? 'unlisted' : 'listed',
     });

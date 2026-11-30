@@ -1,21 +1,64 @@
-.rating-picker {
-  display: block;
-  padding: 24rpx 0;
-  border-bottom: 1rpx solid #dfdbd0;
+.dish {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+  padding: 32rpx 32rpx 8rpx;
 }
-.rating-picker .row {
-  justify-content: space-between;
+
+.dish-bowl {
+  width: 240rpx;
+  height: 240rpx;
+  margin-bottom: 16rpx;
+}
+
+.dish-name {
   font-size: 40rpx;
+  font-weight: 700;
 }
+
+.star-row {
+  display: flex;
+  justify-content: center;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+
+.star {
+  font-size: 72rpx;
+  line-height: 1;
+  color: #dde3ee;
+  padding: 4rpx;
+}
+
+.star-on {
+  color: #c98a1b;
+}
+
+.rating-word {
+  margin-top: 12rpx;
+  text-align: center;
+  color: #a06d10;
+  font-weight: 600;
+}
+
 .review-text {
   width: 100%;
-  min-height: 180rpx;
-  padding: 16rpx;
+  min-height: 200rpx;
+  padding: 20rpx 24rpx;
   box-sizing: border-box;
-  border: 1rpx solid #dfdbd0;
-  border-radius: 12rpx;
-  margin-top: 16rpx;
+  background: #f4f6fa;
+  border: 1rpx solid #dde3ee;
+  border-radius: 16rpx;
+  margin-top: 32rpx;
 }
+
 .count {
+  margin-top: 8rpx;
   text-align: right;
+  font-size: 22rpx;
+}
+
+.danger {
+  margin: 8rpx 32rpx 0;
 }

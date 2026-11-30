@@ -1,4 +1,4 @@
-<view class="screen">
+<view class="screen {{isCook ? 'with-bar' : ''}}">
   <view wx:if="{{loading}}" class="muted state">加载中…</view>
 
   <view wx:elif="{{error}}" class="error state">
@@ -9,40 +9,49 @@
   <block wx:else>
     <view wx:if="{{badge}}" class="notice">{{badge}}</view>
 
-    <swiper
-      wx:if="{{gallery.length > 0}}"
-      class="gallery"
-      indicator-dots="{{gallery.length > 1}}"
-      circular="{{gallery.length > 1}}"
-    >
-      <swiper-item wx:for="{{gallery}}" wx:key="id">
-        <image
-          class="gallery-image"
-          src="{{item.url}}"
-          mode="aspectFill"
-          data-url="{{item.url}}"
-          bindtap="onPreviewImage"
-        />
-      </swiper-item>
-    </swiper>
+    <view class="hero">
+      <swiper
+        wx:if="{{gallery.length > 0}}"
+        class="bowl hero-bowl"
+        indicator-dots="{{gallery.length > 1}}"
+        indicator-color="#dde3ee"
+        indicator-active-color="#2b4c9b"
+        circular="{{gallery.length > 1}}"
+      >
+        <swiper-item wx:for="{{gallery}}" wx:key="id">
+          <image
+            class="bowl-img"
+            src="{{item.url}}"
+            mode="aspectFill"
+            data-url="{{item.url}}"
+            bindtap="onPreviewImage"
+          />
+        </swiper-item>
+      </swiper>
+      <view wx:else class="bowl hero-bowl"><view class="bowl-empty">暂无图片</view></view>
+    </view>
 
-    <view class="card dish-section dish-head-card">
-      <view class="dish-head">
-        <text class="title dish-title">{{name}}</text>
+    <view class="card head">
+      <text class="dish-title">{{name}}</text>
+      <view wx:if="{{rating}}" class="rating">
+        <text wx:if="{{rated}}" class="stars">★</text>
+        <text class="muted">{{rating}}</text>
       </view>
-      <view wx:if="{{rating}}" class="muted rating">{{rating}}</view>
       <view wx:if="{{description}}" class="desc">{{description}}</view>
     </view>
 
-    <view wx:if="{{ingredients.length > 0}}" class="card dish-section">
-      <text class="section-title">用料</text>
+    <view wx:if="{{ingredients.length > 0}}" class="card">
+      <view class="section-title row">
+        <text>用料</text>
+        <text class="muted">共 {{ingredients.length}} 种</text>
+      </view>
       <view wx:for="{{ingredients}}" wx:key="key" class="ingredient-row">
         <text class="ingredient-name">{{item.name}}</text>
-        <text class="muted ingredient-amount">{{item.amount}}</text>
+        <text class="ingredient-amount">{{item.amount}}</text>
       </view>
     </view>
 
-    <view wx:if="{{steps.length > 0}}" class="card dish-section">
+    <view wx:if="{{steps.length > 0}}" class="card">
       <text class="section-title">步骤</text>
       <view wx:for="{{steps}}" wx:key="key" class="step">
         <view class="step-index">{{index + 1}}</view>
@@ -60,23 +69,23 @@
       </view>
     </view>
 
-    <view class="card dish-section">
+    <view class="card">
       <text class="section-title">评价</text>
-      <view wx:if="{{reviews.length === 0}}" class="muted">暂无评价</view>
+      <view wx:if="{{reviews.length === 0}}" class="muted empty">还没有人评价，吃过之后可以在餐次里评价。</view>
       <view wx:for="{{reviews}}" wx:key="key" class="review">
-        <view class="review-head">
+        <view class="row">
           <text class="review-author">{{item.author}}</text>
-          <text class="review-stars">{{item.starsText}}</text>
+          <text class="stars">{{item.starsText}}</text>
         </view>
         <view wx:if="{{item.text}}" class="review-text">{{item.text}}</view>
         <view class="muted review-meta">{{item.meal}}</view>
       </view>
     </view>
 
-    <view wx:if="{{isCook}}" class="actions">
+    <view wx:if="{{isCook}}" class="bottom-bar">
       <button class="secondary" bindtap="onEdit">编辑</button>
       <button
-        class="{{listing === 'listed' ? 'secondary' : 'primary'}}"
+        class="{{listing === 'listed' ? 'secondary quiet' : 'primary'}}"
         disabled="{{listingBusy}}"
         bindtap="onToggleListing"
       >{{listing === 'listed' ? '下架' : '上架'}}</button>

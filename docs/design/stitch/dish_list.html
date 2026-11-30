@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>菜品库</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #F4F6FA;
+      color: #1A2233;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* Porcelain bowl styling with cobalt rim */
+    .bowl-frame {
+      border: 3px solid #2B4C9B;
+      border-radius: 9999px;
+      padding: 3px;
+      background: #FFFFFF;
+      box-sizing: border-box;
+    }
+    .bowl-inner {
+      border-radius: 9999px;
+      overflow: hidden;
+      width: 100%;
+      height: 100%;
+      background: #EDF1F7;
+    }
+    .card-sheet {
+      background-color: #FFFFFF;
+      border: 1px solid #DDE3EE;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-[#2B4C9B] selection:text-white pb-24">
+
+  <!-- WeChat Mini Program Header -->
+  <header class="sticky top-0 z-40 bg-[#F4F6FA] border-b border-[#DDE3EE]">
+    <!-- WeChat Status Bar -->
+    <div class="h-10 px-5 pt-3 flex justify-between items-center text-xs font-medium text-[#1A2233]">
+      <span>9:41</span>
+      <div class="flex items-center space-x-1.5">
+        <!-- Signal -->
+        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9 0 2.12.74 4.07 1.97 5.61L12 22l7.03-4.39C20.26 16.07 21 14.12 21 12c0-4.97-4.03-9-9-9zm0 2c3.87 0 7 3.13 7 7 0 1.62-.55 3.11-1.48 4.31L12 19.68l-5.52-3.37C5.55 15.11 5 13.62 5 12c0-3.87 3.13-7 7-7z"/></svg>
+        <!-- Wifi -->
+        <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 4C7.31 4 3.07 5.9 0 8.98L12 21 24 8.98C20.93 5.9 16.69 4 12 4zm0 3.3c3.78 0 7.22 1.48 9.77 3.91L12 19.12 2.23 11.21C4.78 8.78 8.22 7.3 12 7.3z"/></svg>
+        <!-- Battery -->
+        <div class="w-5 h-2.5 border border-[#1A2233] rounded-sm p-0.5 flex items-center">
+          <div class="bg-[#1A2233] h-full w-3/4 rounded-2xs"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WeChat Navigation Bar (Centered Title + Right Capsule) -->
+    <div class="h-11 px-4 relative flex items-center justify-center">
+      <h1 class="text-base font-semibold text-[#1A2233] tracking-wide">菜品库</h1>
+
+      <!-- WeChat Capsule (··· ⊙) -->
+      <div class="absolute right-3.5 top-1/2 -translate-y-1/2 h-8 px-2.5 rounded-full border border-[#DDE3EE] bg-white/90 flex items-center space-x-2 text-[#1A2233]">
+        <!-- More dots (···) -->
+        <div class="flex items-center space-x-0.5 px-0.5">
+          <span class="w-1 h-1 rounded-full bg-[#1A2233]"></span>
+          <span class="w-1 h-1 rounded-full bg-[#1A2233]"></span>
+          <span class="w-1 h-1 rounded-full bg-[#1A2233]"></span>
+        </div>
+        <!-- Divider -->
+        <span class="w-[1px] h-3.5 bg-[#DDE3EE]"></span>
+        <!-- Close circle (⊙) -->
+        <div class="flex items-center justify-center">
+          <svg class="w-3.5 h-3.5 fill-none stroke-[#1A2233] stroke-[1.8]" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"/>
+            <circle cx="12" cy="12" r="3" fill="#1A2233"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="px-3.5 pt-3 pb-6 flex-1">
+    <!-- Search Bar -->
+    <div class="mb-3">
+      <div class="relative flex items-center">
+        <svg class="absolute left-3 w-4 h-4 text-[#7A869A] pointer-events-none" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="9" cy="9" r="6"/>
+          <line x1="13.5" y1="13.5" x2="18" y2="18"/>
+        </svg>
+        <input 
+          type="text" 
+          placeholder="搜索菜品" 
+          value=""
+          class="w-full h-10 pl-9 pr-3 rounded-[12px] bg-white border border-[#DDE3EE] text-sm text-[#1A2233] placeholder-[#7A869A] focus:outline-none focus:border-[#2B4C9B] transition-colors"
+        />
+      </div>
+    </div>
+
+    <!-- Filter / Sort Chips -->
+    <div class="flex items-center space-x-2 mb-4 overflow-x-auto no-scrollbar">
+      <!-- Active Chip: 最近常点 -->
+      <button class="px-3 py-1.5 rounded-full text-xs font-medium bg-[#2B4C9B] text-white flex-shrink-0 transition-opacity">
+        最近常点
+      </button>
+      <!-- Inactive Chip: 评分最高 -->
+      <button class="px-3 py-1.5 rounded-full text-xs font-medium bg-white text-[#526077] border border-[#DDE3EE] flex-shrink-0 transition-colors">
+        评分最高
+      </button>
+      <!-- Inactive Chip: 最新上架 -->
+      <button class="px-3 py-1.5 rounded-full text-xs font-medium bg-white text-[#526077] border border-[#DDE3EE] flex-shrink-0 transition-colors">
+        最新上架
+      </button>
+    </div>
+
+    <!-- Dish Card Grid (Two Columns) -->
+    <div class="grid grid-cols-2 gap-2.5">
+
+      <!-- Card 1: 番茄炒蛋 -->
+      <div class="card-sheet p-3 flex flex-col relative">
+        <div class="w-full flex justify-center mb-2.5 pt-1">
+          <div class="w-24 h-24 bowl-frame">
+            <div class="bowl-inner flex items-center justify-center relative bg-[#FEF4E8]">
+              <!-- Food Graphic: 番茄炒蛋 -->
+              <svg viewBox="0 0 100 100" class="w-full h-full object-cover">
+                <circle cx="50" cy="50" r="46" fill="#FDF3E5" />
+                <!-- Scrambled Egg curds -->
+                <path d="M30,35 Q40,25 55,30 Q68,36 72,48 Q75,62 60,68 Q45,72 35,62 Q25,52 30,35 Z" fill="#FBC02D" />
+                <path d="M42,42 Q52,38 60,46 Q64,55 52,60 Q40,62 38,50 Z" fill="#FDD835" />
+                <!-- Tomato slices -->
+                <circle cx="38" cy="40" r="11" fill="#E53935" opacity="0.9" />
+                <circle cx="62" cy="45" r="10" fill="#E53935" opacity="0.95" />
+                <circle cx="48" cy="58" r="12" fill="#D32F2F" />
+                <!-- Tomato seeds/details -->
+                <circle cx="37" cy="39" r="2" fill="#FFF59D" />
+                <circle cx="61" cy="44" r="2" fill="#FFF59D" />
+                <!-- Scallion garnish -->
+                <rect x="40" y="32" width="6" height="2" rx="1" fill="#43A047" transform="rotate(20 40 32)" />
+                <rect x="52" y="52" width="6" height="2" rx="1" fill="#43A047" transform="rotate(-30 52 52)" />
+                <rect x="34" y="55" width="5" height="2" rx="1" fill="#43A047" transform="rotate(15 34 55)" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <h3 class="text-sm font-semibold text-[#1A2233] mb-1 line-clamp-1">番茄炒蛋</h3>
+          <div class="flex items-center text-xs text-[#D97706] mb-1 font-medium">
+            <span class="mr-1">★</span>
+            <span>4.9</span>
+            <span class="mx-1 text-[#9AA5B6]">·</span>
+            <span class="text-[#7A869A] font-normal">28 条评价</span>
+          </div>
+          <p class="text-[11px] text-[#7A869A] mt-auto">3 天前点过</p>
+        </div>
+      </div>
+
+      <!-- Card 2: 红烧排骨 -->
+      <div class="card-sheet p-3 flex flex-col relative">
+        <div class="w-full flex justify-center mb-2.5 pt-1">
+          <div class="w-24 h-24 bowl-frame">
+            <div class="bowl-inner flex items-center justify-center relative bg-[#F9ECE7]">
+              <!-- Food Graphic: 红烧排骨 -->
+              <svg viewBox="0 0 100 100" class="w-full h-full object-cover">
+                <circle cx="50" cy="50" r="46" fill="#F8EAE1" />
+                <!-- Rich braised sauce puddle -->
+                <ellipse cx="50" cy="52" rx="34" ry="26" fill="#6D2513" opacity="0.3" />
+                <!-- Rib chunks -->
+                <rect x="32" y="35" width="18" height="15" rx="4" fill="#8D2D15" transform="rotate(-15 41 42)" />
+                <ellipse cx="41" cy="42.5" rx="3.5" ry="3.5" fill="#E8D5C8" transform="rotate(-15 41 42)" />
+                <rect x="50" y="38" width="20" height="16" rx="4" fill="#6B1F0D" transform="rotate(25 60 46)" />
+                <ellipse cx="60" cy="46" rx="4" ry="4" fill="#E8D5C8" transform="rotate(25 60 46)" />
+                <rect x="38" y="52" width="22" height="17" rx="4" fill="#7E2410" transform="rotate(-5 49 60)" />
+                <ellipse cx="49" cy="60.5" rx="4" ry="4" fill="#E8D5C8" transform="rotate(-5 49 60)" />
+                <!-- Sesame sprinkles & ginger -->
+                <circle cx="36" cy="46" r="1" fill="#FFF8E7" />
+                <circle cx="54" cy="42" r="1" fill="#FFF8E7" />
+                <circle cx="48" cy="56" r="1" fill="#FFF8E7" />
+                <circle cx="58" cy="60" r="1" fill="#FFF8E7" />
+                <rect x="42" y="34" width="7" height="2" rx="1" fill="#43A047" transform="rotate(40 42 34)" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <h3 class="text-sm font-semibold text-[#1A2233] mb-1 line-clamp-1">红烧排骨</h3>
+          <div class="flex items-center text-xs text-[#D97706] mb-1 font-medium">
+            <span class="mr-1">★</span>
+            <span>4.8</span>
+            <span class="mx-1 text-[#9AA5B6]">·</span>
+            <span class="text-[#7A869A] font-normal">19 条评价</span>
+          </div>
+          <p class="text-[11px] text-[#7A869A] mt-auto">3 天前点过</p>
+        </div>
+      </div>
+
+      <!-- Card 3: 可乐鸡翅 (Badge: 审核中) -->
+      <div class="card-sheet p-3 flex flex-col relative overflow-hidden">
+        <!-- Badge: 审核中 -->
+        <div class="absolute top-2.5 right-2.5">
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#FFF7ED] text-[#C2410C] border border-[#FFEDD5]">
+            审核中
+          </span>
+        </div>
+        <div class="w-full flex justify-center mb-2.5 pt-1">
+          <div class="w-24 h-24 bowl-frame">
+            <div class="bowl-inner flex items-center justify-center relative bg-[#F7EFEA]">
+              <!-- Food Graphic: 可乐鸡翅 -->
+              <svg viewBox="0 0 100 100" class="w-full h-full object-cover">
+                <circle cx="50" cy="50" r="46" fill="#F8EFEB" />
+                <!-- Glaze pool -->
+                <ellipse cx="50" cy="52" rx="32" ry="24" fill="#4A2511" opacity="0.25" />
+                <!-- Chicken wings -->
+                <path d="M28,45 C28,34 42,32 50,38 C56,43 50,56 40,56 C32,56 28,52 28,45 Z" fill="#693010" transform="rotate(-10 39 44)" />
+                <!-- Slash cuts on wing -->
+                <line x1="34" y1="40" x2="42" y2="44" stroke="#4A1E07" stroke-width="2" stroke-linecap="round" />
+                <line x1="38" y1="47" x2="46" y2="51" stroke="#4A1E07" stroke-width="2" stroke-linecap="round" />
+                <path d="M50,44 C50,34 66,34 72,42 C77,49 72,62 60,60 C52,58 50,52 50,44 Z" fill="#7C3B17" transform="rotate(20 61 47)" />
+                <line x1="56" y1="44" x2="65" y2="48" stroke="#54230A" stroke-width="2" stroke-linecap="round" />
+                <line x1="58" y1="52" x2="67" y2="55" stroke="#54230A" stroke-width="2" stroke-linecap="round" />
+                <!-- White sesame -->
+                <circle cx="43" cy="38" r="1.2" fill="#FFFDF8" />
+                <circle cx="63" cy="44" r="1.2" fill="#FFFDF8" />
+                <circle cx="52" cy="54" r="1.2" fill="#FFFDF8" />
+                <!-- Parsley sprig -->
+                <circle cx="50" cy="36" r="3" fill="#388E3C" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <h3 class="text-sm font-semibold text-[#1A2233] mb-1 line-clamp-1">可乐鸡翅</h3>
+          <div class="flex items-center text-xs text-[#D97706] mb-1 font-medium">
+            <span class="mr-1">★</span>
+            <span>4.7</span>
+            <span class="mx-1 text-[#9AA5B6]">·</span>
+            <span class="text-[#7A869A] font-normal">15 条评价</span>
+          </div>
+          <p class="text-[11px] text-[#7A869A] mt-auto">3 天前点过</p>
+        </div>
+      </div>
+
+      <!-- Card 4: 清炒菜心 -->
+      <div class="card-sheet p-3 flex flex-col relative">
+        <div class="w-full flex justify-center mb-2.5 pt-1">
+          <div class="w-24 h-24 bowl-frame">
+            <div class="bowl-inner flex items-center justify-center relative bg-[#EFF7ED]">
+              <!-- Food Graphic: 清炒菜心 -->
+              <svg viewBox="0 0 100 100" class="w-full h-full object-cover">
+                <circle cx="50" cy="50" r="46" fill="#F1F8EE" />
+                <!-- Green stalks and leaves -->
+                <path d="M26,62 Q45,55 74,38" stroke="#81C784" stroke-width="6" stroke-linecap="round" fill="none" />
+                <path d="M30,68 Q52,58 72,48" stroke="#66BB6A" stroke-width="6.5" stroke-linecap="round" fill="none" />
+                <path d="M38,72 Q56,62 76,56" stroke="#4CAF50" stroke-width="5" stroke-linecap="round" fill="none" />
+                <!-- Leaf clusters -->
+                <ellipse cx="32" cy="62" rx="9" ry="6" fill="#388E3C" transform="rotate(-20 32 62)" />
+                <ellipse cx="40" cy="54" rx="10" ry="7" fill="#2E7D32" transform="rotate(-30 40 54)" />
+                <ellipse cx="64" cy="40" rx="8" ry="6" fill="#43A047" transform="rotate(-15 64 40)" />
+                <ellipse cx="72" cy="46" rx="9" ry="6" fill="#388E3C" transform="rotate(10 72 46)" />
+                <!-- Garlic bits -->
+                <rect x="46" y="52" width="3" height="3" rx="0.5" fill="#FFFDE7" />
+                <rect x="56" y="44" width="3.5" height="3" rx="0.5" fill="#FFFDE7" transform="rotate(30 56 44)" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <h3 class="text-sm font-semibold text-[#1A2233] mb-1 line-clamp-1">清炒菜心</h3>
+          <div class="flex items-center text-xs text-[#D97706] mb-1 font-medium">
+            <span class="mr-1">★</span>
+            <span>4.9</span>
+            <span class="mx-1 text-[#9AA5B6]">·</span>
+            <span class="text-[#7A869A] font-normal">31 条评价</span>
+          </div>
+          <p class="text-[11px] text-[#7A869A] mt-auto">3 天前点过</p>
+        </div>
+      </div>
+
+      <!-- Card 5: 酸辣土豆丝 (Badge: 已下架) -->
+      <div class="card-sheet p-3 flex flex-col relative overflow-hidden bg-white/90">
+        <!-- Badge: 已下架 -->
+        <div class="absolute top-2.5 right-2.5">
+          <span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#F1F3F7] text-[#6E7B91] border border-[#DDE3EE]">
+            已下架
+          </span>
+        </div>
+        <div class="w-full flex justify-center mb-2.5 pt-1">
+          <div class="w-24 h-24 bowl-frame opacity-80">
+            <div class="bowl-inner flex items-center justify-center relative bg-[#FFFBEA]">
+              <!-- Food Graphic: 酸辣土豆丝 -->
+              <svg viewBox="0 0 100 100" class="w-full h-full object-cover">
+                <circle cx="50" cy="50" r="46" fill="#FDFCF2" />
+                <!-- Potato strips tangle -->
+                <path d="M28,42 Q48,45 68,36" stroke="#FFE082" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M34,35 Q50,48 70,44" stroke="#FFD54F" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M30,52 Q52,50 66,58" stroke="#FFE082" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M36,60 Q55,42 64,52" stroke="#FFCA28" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M42,32 Q45,55 52,68" stroke="#FFE082" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <path d="M54,34 Q48,52 62,64" stroke="#FFD54F" stroke-width="2.5" stroke-linecap="round" fill="none" />
+                <!-- Dried red chilli segments -->
+                <path d="M44,42 Q50,40 54,46" stroke="#D32F2F" stroke-width="3" stroke-linecap="round" fill="none" />
+                <path d="M36,54 Q44,56 46,62" stroke="#C62828" stroke-width="3" stroke-linecap="round" fill="none" />
+                <!-- Green pepper slivers -->
+                <path d="M50,56 Q58,52 62,48" stroke="#388E3C" stroke-width="2" stroke-linecap="round" fill="none" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <h3 class="text-sm font-semibold text-[#6E7B91] mb-1 line-clamp-1">酸辣土豆丝</h3>
+          <div class="flex items-center text-xs text-[#D97706] mb-1 font-medium">
+            <span class="mr-1">★</span>
+            <span>4.6</span>
+            <span class="mx-1 text-[#9AA5B6]">·</span>
+            <span class="text-[#7A869A] font-normal">8 条评价</span>
+          </div>
+          <p class="text-[11px] text-[#7A869A] mt-auto">3 天前点过</p>
+        </div>
+      </div>
+
+      <!-- Card 6: 冬瓜排骨汤 -->
+      <div class="card-sheet p-3 flex flex-col relative">
+        <div class="w-full flex justify-center mb-2.5 pt-1">
+          <div class="w-24 h-24 bowl-frame">
+            <div class="bowl-inner flex items-center justify-center relative bg-[#F0F6F8]">
+              <!-- Food Graphic: 冬瓜排骨汤 -->
+              <svg viewBox="0 0 100 100" class="w-full h-full object-cover">
+                <circle cx="50" cy="50" r="46" fill="#F4F9FA" />
+                <!-- Clear soup ripples -->
+                <ellipse cx="50" cy="50" rx="38" ry="32" fill="#E1EEF2" opacity="0.7" />
+                <!-- Winter melon translucent chunks -->
+                <rect x="35" y="38" width="16" height="13" rx="3" fill="#D3EAD7" opacity="0.85" stroke="#A7D7B0" stroke-width="1" transform="rotate(12 43 44)" />
+                <rect x="52" y="44" width="15" height="14" rx="3" fill="#D3EAD7" opacity="0.85" stroke="#A7D7B0" stroke-width="1" transform="rotate(-18 59 51)" />
+                <!-- Rib in soup -->
+                <rect x="38" y="52" width="16" height="12" rx="3" fill="#A86B5A" transform="rotate(-5 46 58)" />
+                <ellipse cx="46" cy="58" rx="2.5" ry="2.5" fill="#E8D5C8" />
+                <!-- Goji berries (枸杞) -->
+                <ellipse cx="36" cy="46" rx="3.5" ry="2" fill="#E53935" transform="rotate(30 36 46)" />
+                <ellipse cx="62" cy="38" rx="3.5" ry="2" fill="#E53935" transform="rotate(-20 62 38)" />
+                <!-- Scallion round -->
+                <circle cx="52" cy="36" r="2.5" fill="none" stroke="#43A047" stroke-width="1.2" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-col flex-1">
+          <h3 class="text-sm font-semibold text-[#1A2233] mb-1 line-clamp-1">冬瓜排骨汤</h3>
+          <div class="flex items-center text-xs text-[#D97706] mb-1 font-medium">
+            <span class="mr-1">★</span>
+            <span>4.8</span>
+            <span class="mx-1 text-[#9AA5B6]">·</span>
+            <span class="text-[#7A869A] font-normal">12 条评价</span>
+          </div>
+          <p class="text-[11px] text-[#7A869A] mt-auto">3 天前点过</p>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Fixed Bottom Bar: 发布菜品 Button -->
+  <div class="fixed bottom-0 left-0 right-0 z-50 bg-[#F4F6FA]/95 backdrop-blur-sm border-t border-[#DDE3EE] px-4 py-3 flex flex-col items-center">
+    <button class="w-full h-11 bg-[#2B4C9B] active:bg-[#203975] text-white font-medium text-sm rounded-[12px] flex items-center justify-center transition-colors">
+      <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.2">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+      <span>发布菜品</span>
+    </button>
+    <!-- iOS Home Indicator Spacing -->
+    <div class="w-32 h-1 bg-[#1A2233]/20 rounded-full mt-2.5"></div>
+  </div>
+
+</body>
+</html>

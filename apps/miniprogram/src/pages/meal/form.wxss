@@ -1,8 +1,58 @@
-.meal-field {
-  display: block;
-  padding: 24rpx 0;
-  border-bottom: 1rpx solid #dfdbd0;
+.form-title {
+  font-size: 40rpx;
 }
-.meal-field .row {
-  justify-content: space-between;
+
+.field {
+  display: block;
+  padding: 32rpx 0;
+  border-bottom: 1rpx solid #dde3ee;
+}
+
+.field:first-of-type {
+  margin-top: 16rpx;
+}
+
+.field-value {
+  color: #1c2333;
+}
+
+.field-label {
+  margin-bottom: 20rpx;
+}
+
+.segments {
+  display: flex;
+  padding: 6rpx;
+  background: #eef1f6;
+  border-radius: 16rpx;
+}
+
+.segment {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 0;
+  border-radius: 12rpx;
+  color: #6b7385;
+  font-size: 28rpx;
+}
+
+.segment-active {
+  background: #2b4c9b;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.reset-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16rpx;
+}
+
+.reset-link {
+  color: #2b4c9b;
+  font-size: 24rpx;
+}
+
+.submit {
+  margin-top: 48rpx;
 }

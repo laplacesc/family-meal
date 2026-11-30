@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>餐次详情</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #F4F6FA;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      color: #1A1F2C;
+      -webkit-font-smoothing: antialiased;
+      margin: 0;
+      padding: 0;
+    }
+    /* 青花青色系与边框规范 */
+    .border-porcelain {
+      border: 1px solid #DDE3EE;
+    }
+    .sheet-card {
+      background-color: #FFFFFF;
+      border: 1px solid #DDE3EE;
+      border-radius: 12px;
+    }
+    .cobalt-btn-primary {
+      background-color: #2B4C9B;
+      color: #FFFFFF;
+      border-radius: 8px;
+    }
+    .cobalt-btn-primary:active {
+      opacity: 0.9;
+    }
+    .cobalt-btn-outline {
+      border: 1px solid #2B4C9B;
+      color: #2B4C9B;
+      background-color: #FFFFFF;
+      border-radius: 6px;
+    }
+    .dish-bowl-frame {
+      width: 56px;
+      height: 56px;
+      border-radius: 9999px;
+      border: 2px solid #2B4C9B;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-sizing: border-box;
+      background-color: #F8FAFC;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12 flex flex-col items-center">
+  <div class="w-full max-w-[375px] min-h-screen flex flex-col bg-[#F4F6FA] relative box-border">
+
+    <!-- 微信原生导航栏与胶囊按钮 -->
+    <header class="sticky top-0 z-50 bg-[#F4F6FA] border-b border-[#DDE3EE] px-4 pt-10 pb-3 flex items-center justify-between">
+      <div class="w-16 flex items-center">
+        <!-- 微信小程序返回键图标 -->
+        <button class="p-1 text-[#1A1F2C] flex items-center justify-center focus:outline-none" aria-label="返回">
+          <svg class="w-5 h-5 stroke-current" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+      </div>
+      <h1 class="text-[17px] font-semibold text-[#1A1F2C] tracking-normal text-center flex-1">餐次详情</h1>
+      <!-- 微信胶囊胶囊控件 (··· ⊙) -->
+      <div class="w-20 h-8 rounded-full border border-[#DDE3EE] bg-white flex items-center justify-evenly px-2">
+        <span class="text-[14px] text-[#1A1F2C] font-black tracking-tighter leading-none select-none">···</span>
+        <span class="w-[1px] h-3 bg-[#E2E8F0]"></span>
+        <span class="inline-flex items-center justify-center text-[#1A1F2C]">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/>
+            <circle cx="12" cy="12" r="3.5" fill="currentColor"/>
+          </svg>
+        </span>
+      </div>
+    </header>
+
+    <!-- 主体内容卡片流 -->
+    <main class="p-4 space-y-3.5">
+
+      <!-- Header sheet: 餐次状态卡片 -->
+      <section class="sheet-card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xl font-bold text-[#1A1F2C] tracking-tight">11月30日 晚饭</h2>
+          <!-- status pill 点单中 -->
+          <span class="px-2.5 py-0.5 text-xs font-medium rounded-full bg-[#EBF0FA] text-[#2B4C9B] border border-[#2B4C9B]/20">
+            点单中
+          </span>
+        </div>
+        <p class="text-[13px] text-[#55637D] font-normal leading-relaxed">
+          预计 18:30 开饭 · 妈妈掌勺
+        </p>
+      </section>
+
+      <!-- Ordering sheet: 点单卡片 -->
+      <section class="sheet-card p-4">
+        <h3 class="text-[16px] font-bold text-[#1A1F2C] mb-1.5">点单</h3>
+        <p class="text-[13px] text-[#55637D] mb-3 leading-snug">选一道菜，可以补充备注。</p>
+        <button class="w-full cobalt-btn-primary py-2.5 text-[15px] font-medium transition-opacity active:opacity-90">
+          我要点菜
+        </button>
+      </section>
+
+      <!-- Sheet: 已点的菜 -->
+      <section class="sheet-card p-4">
+        <div class="flex items-center justify-between mb-3 border-b border-[#F0F3F8] pb-2">
+          <h3 class="text-[16px] font-bold text-[#1A1F2C]">已点的菜</h3>
+          <span class="text-xs text-[#7B879D]">共 3 道</span>
+        </div>
+
+        <div class="divide-y divide-[#F0F3F8]">
+          <!-- Row 1: 番茄炒蛋 小宇 已接受 -->
+          <div class="py-3 flex items-start gap-3">
+            <div class="dish-bowl-frame">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDqyRFV5H4DiOIXxTdEj7F6Mz8HJB9U0RPa5GzGqBRj6BieGPzVGilkRmf34H7WPr9irFkZUbkufJTDnlV0Px7XVRTh-_7G9maFVA1IWpligcYWVG8g4WImwi7riSEz_sh6myCIWr9_aqdUXl54rflHCbG1Jzs2qSdiLK3PAjpDxMKAG-eRA3VwNCjhbhe8LOFFQ03Gsb8FYytiudDIXgrTnvb_TjWOJfu0NjRNZm5qC2gX_Lp3P05Ajph0pEJ-bw" alt="番茄炒蛋" class="w-full h-full object-cover">
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <span class="text-[15px] font-bold text-[#1A1F2C]">番茄炒蛋</span>
+              </div>
+              <p class="text-xs text-[#6B788E] mt-0.5">备注：少放辣</p>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <span class="text-xs text-[#4A5568]">小宇</span>
+                <span class="text-xs text-[#7B879D]">·</span>
+                <!-- scallion green pill/text for 已接受 -->
+                <span class="text-xs font-medium text-[#1E7E34] bg-[#EAF5EC] px-1.5 py-0.5 rounded">
+                  已接受
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 self-center">
+              <button class="cobalt-btn-outline px-2.5 py-1 text-xs font-normal">
+                撤回
+              </button>
+            </div>
+          </div>
+
+          <!-- Row 2: 红烧排骨 爸爸 待处理 with buttons 接受 拒绝 -->
+          <div class="py-3 flex items-start gap-3">
+            <div class="dish-bowl-frame">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuBAfejbpTJL5bXO_9svjn0MebIcAoEkVBy7WKlmPk-4wuBl7dSV3hZusMHbz7imEwV72IjWF0wYkb56w1FIGPyKp20uTxrTT_HyoPJ7HKdeEOCNcA3d2p5kQaj_2lLGKNceCLr5lQNE5Ifnfz7OCJldYtC94GnNNpW0EjNhY4cTxF4gD50IN8ZEZQe_8hJZcHX0szcuU0iKMVXET6bAR4c8EwYOJzaV1dGpsq1jfNOIEBlrCGgTxOQuzfdmhHMOCQ" alt="红烧排骨" class="w-full h-full object-cover">
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <span class="text-[15px] font-bold text-[#1A1F2C]">红烧排骨</span>
+              </div>
+              <p class="text-xs text-[#6B788E] mt-0.5">备注：少放辣</p>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <span class="text-xs text-[#4A5568]">爸爸</span>
+                <span class="text-xs text-[#7B879D]">·</span>
+                <span class="text-xs font-medium text-[#B76E00] bg-[#FFF8EB] px-1.5 py-0.5 rounded">
+                  待处理
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 self-center">
+              <button class="cobalt-btn-outline px-2 py-1 text-xs font-normal">
+                接受
+              </button>
+              <button class="px-2 py-1 text-xs font-normal text-[#C53030] border border-[#E2B3B3] bg-white rounded-[6px]">
+                拒绝
+              </button>
+            </div>
+          </div>
+
+          <!-- Row 3: 清炒菜心 奶奶 已拒绝 with chili reason 今天没买到菜心 -->
+          <div class="py-3 flex items-start gap-3">
+            <div class="dish-bowl-frame">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCsifLqm8QihdBoILY5EVgFmeekRAYLwV0si-t5cSmqSuUUylwgM58pls78AdvNM_rvzo-cD8Tsufok2T3-ZK67d-dWtrmG0ZSlLKC8x498Hym0emFbtv2-Sw2PWeNgWpEKE44ohqY5rMxn9Kz88ScBRHsdnYXYuq3SAaubgI_znfppWQ3egPHipbt87bBYbjQl_f2HPEPcBPrTqV4PHbfY9IPHLu54rFwIakgbu--S6OPIqpZ53cOP7f8earc49w" alt="清炒菜心" class="w-full h-full object-cover">
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <span class="text-[15px] font-bold text-[#1A1F2C]">清炒菜心</span>
+              </div>
+              <p class="text-xs text-[#6B788E] mt-0.5">备注：少放辣</p>
+              <div class="flex items-center gap-1.5 mt-1.5">
+                <span class="text-xs text-[#4A5568]">奶奶</span>
+                <span class="text-xs text-[#7B879D]">·</span>
+                <span class="text-xs font-medium text-[#C53030] bg-[#FDF2F2] px-1.5 py-0.5 rounded">
+                  已拒绝
+                </span>
+              </div>
+              <!-- chili reason -->
+              <p class="text-xs text-[#C53030] mt-1 leading-snug">
+                今天没买到菜心
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 self-center">
+              <button class="cobalt-btn-outline px-2.5 py-1 text-xs font-normal opacity-60">
+                撤回
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sheet: 备餐清单 -->
+      <section class="sheet-card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-[16px] font-bold text-[#1A1F2C]">备餐清单</h3>
+          <span class="text-xs text-[#2B4C9B] font-medium bg-[#EBF0FA] px-2 py-0.5 rounded">掌勺专属</span>
+        </div>
+        <div class="space-y-2 mt-2 bg-[#F9FBFE] p-3 rounded-lg border border-[#E7EDF7]">
+          <div class="flex items-start justify-between text-[14px]">
+            <div class="text-[#1A1F2C] font-semibold">
+              番茄炒蛋 <span class="text-[#2B4C9B] ml-1">× 2</span>
+            </div>
+            <div class="text-xs text-[#55637D] text-right">
+              小宇、爸爸（少放糖）
+            </div>
+          </div>
+          <div class="flex items-start justify-between text-[14px] pt-1.5 border-t border-[#E8EFF9]">
+            <div class="text-[#1A1F2C] font-semibold">
+              红烧排骨 <span class="text-[#2B4C9B] ml-1">× 1</span>
+            </div>
+            <div class="text-xs text-[#55637D] text-right">
+              爸爸
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sheet: 管理 -->
+      <section class="sheet-card p-4 space-y-2.5">
+        <h3 class="text-[16px] font-bold text-[#1A1F2C] mb-1">管理</h3>
+        
+        <div class="grid grid-cols-2 gap-2.5">
+          <button class="cobalt-btn-primary py-2.5 text-[14px] font-medium">
+            截单
+          </button>
+          <button class="cobalt-btn-primary py-2.5 text-[14px] font-medium">
+            开饭
+          </button>
+        </div>
+
+        <button class="w-full py-2.5 text-[14px] font-medium text-[#2B4C9B] border border-[#2B4C9B] bg-white rounded-lg">
+          修改开饭时间
+        </button>
+
+        <div class="pt-2 text-center">
+          <button class="text-[13px] font-normal text-[#C53030] hover:underline focus:outline-none">
+            取消这顿饭
+          </button>
+        </div>
+      </section>
+
+    </main>
+
+  </div>
+</body>
+</html>

@@ -1,16 +1,72 @@
+.invite {
+  padding: 48rpx 40rpx 64rpx;
+}
+
 .inviter {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16rpx;
+  gap: 20rpx;
 }
 
 .inviter-avatar {
-  width: 64rpx;
-  height: 64rpx;
+  width: 104rpx;
+  height: 104rpx;
   border-radius: 50%;
+  border: 4rpx solid #ffffff;
+  box-shadow: 0 0 0 2rpx #dde3ee;
+}
+
+.inviter-line {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+/* The household name served on a blue-and-white plate. */
+.plate {
+  width: 520rpx;
+  height: 520rpx;
+  margin: 72rpx auto 56rpx;
+  padding: 14rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2rpx solid #dde3ee;
+  box-sizing: border-box;
+}
+
+.plate-rim {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 6rpx solid #2b4c9b;
+  box-shadow: inset 0 0 0 10rpx #ffffff, inset 0 0 0 12rpx #c9d4ea;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx;
 }
 
 .household-name {
-  margin-top: 24rpx;
-  font-size: 40rpx;
+  font-size: 52rpx;
+  font-weight: 700;
+  color: #2b4c9b;
+  text-align: center;
+  line-height: 1.3;
+  letter-spacing: 4rpx;
+  word-break: break-all;
+}
+
+.invite-copy {
+  text-align: center;
+}
+
+.invite-actions {
+  margin-top: 64rpx;
+}
+
+.quiet {
+  border-color: #dde3ee;
+  color: #6b7385;
+  font-weight: 400;
 }

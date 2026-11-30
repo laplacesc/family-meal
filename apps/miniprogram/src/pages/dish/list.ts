@@ -16,6 +16,8 @@ interface DishCard {
   name: string;
   coverUrl: string | null;
   rating: string;
+  /** Whether the dish has any reviews; unrated dishes skip the star. */
+  rated: boolean;
   lastOrdered: string;
   badge: string;
 }
@@ -136,6 +138,7 @@ Page({
       name: dish.name,
       coverUrl: dish.cover?.url ?? null,
       rating: ratingText(dish.rating),
+      rated: dish.rating !== null,
       lastOrdered: dish.lastOrderedAt ? `最近点单 ${formatDateTime(dish.lastOrderedAt)}` : '',
       badge,
     };

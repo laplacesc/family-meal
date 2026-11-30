@@ -1,20 +1,38 @@
 <view class="screen">
-  <view wx:if="{{loading}}" class="muted">正在读取…</view>
+  <view wx:if="{{loading}}" class="muted state">正在读取…</view>
   <view wx:elif="{{!ready}}" class="card">
     <view class="error" role="alert">{{error}}</view>
     <button class="secondary" bindtap="load">重新加载</button>
     <navigator url="/pages/index/index" open-type="reLaunch" class="secondary">返回首页</navigator>
   </view>
-  <view wx:else class="card">
-    <view class="title">{{editing ? '修改评价' : '评价这道菜'}}</view>
-    <view class="muted">{{mealDate}} {{slotLabel}} · {{dishName}}</view>
-    <picker class="rating-picker" mode="selector" range="{{ratingLabels}}" value="{{ratingIndex}}" disabled="{{busy}}" bindchange="setRating">
-      <view class="row"><text>评分</text><text>{{ratingLabels[ratingIndex]}}</text></view>
-    </picker>
-    <textarea class="review-text" value="{{text}}" maxlength="500" placeholder="这道菜怎么样？（可选）" disabled="{{busy}}" bindinput="setText" />
-    <view class="muted count">{{text.length}}/500</view>
-    <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
-    <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{editing ? '保存修改' : '提交评价'}}</button>
-    <button wx:if="{{editing}}" class="secondary" disabled="{{busy}}" bindtap="remove">删除评价</button>
-  </view>
+  <block wx:else>
+    <view class="dish">
+      <view class="bowl dish-bowl">
+        <image wx:if="{{coverUrl}}" class="bowl-img" src="{{coverUrl}}" mode="aspectFill" />
+        <view wx:else class="bowl-empty"></view>
+      </view>
+      <view class="dish-name">{{dishName}}</view>
+      <view class="muted">{{mealDate}} {{slotLabel}}</view>
+    </view>
+
+    <view class="card">
+      <view class="title">{{editing ? '修改评分' : '评分'}}</view>
+      <view class="star-row">
+        <text
+          wx:for="{{ratingLabels}}"
+          wx:key="*this"
+          class="star {{index <= ratingIndex ? 'star-on' : ''}}"
+          data-index="{{index}}"
+          bindtap="setRating"
+        >★</text>
+      </view>
+      <view class="rating-word">{{ratingLabels[ratingIndex]}}</view>
+
+      <textarea class="review-text" value="{{text}}" maxlength="500" placeholder="这道菜怎么样？（可选）" disabled="{{busy}}" bindinput="setText" />
+      <view class="muted count">{{text.length}}/500</view>
+      <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
+      <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{editing ? '保存修改' : '提交评价'}}</button>
+    </view>
+    <button wx:if="{{editing}}" class="danger" disabled="{{busy}}" bindtap="remove">删除评价</button>
+  </block>
 </view>

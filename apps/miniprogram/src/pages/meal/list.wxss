@@ -1,8 +1,82 @@
-.meal-entry {
-  padding: 22rpx 0;
-  border-top: 1rpx solid #dfdbd0;
+.pair {
+  display: flex;
+  gap: 16rpx;
 }
-.meal-entry .row {
-  justify-content: space-between;
+
+.pair navigator {
+  flex: 1;
+  font-size: 28rpx;
+}
+
+.group-name {
+  margin: 40rpx 40rpx 4rpx;
+  font-size: 30rpx;
   font-weight: 600;
+}
+
+.meal {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin: 16rpx 32rpx 0;
+  padding: 24rpx 28rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+}
+
+.meal-pressed {
+  background: #eef1f6;
+}
+
+.date-block {
+  width: 104rpx;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-right: 24rpx;
+  border-right: 1rpx solid #dde3ee;
+}
+
+.date-day {
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #2b4c9b;
+}
+
+.date-sub {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: #6b7385;
+  white-space: nowrap;
+}
+
+.meal-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.meal-slot {
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 4rpx;
+}
+
+.meal-past {
+  background: #fafbfd;
+}
+
+.meal-past .date-day {
+  color: #8b94a8;
+}
+
+.meal-past .meal-slot {
+  color: #4a5266;
+}
+
+.more {
+  padding: 32rpx 40rpx 0;
+  text-align: center;
 }

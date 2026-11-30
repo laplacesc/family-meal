@@ -51,8 +51,9 @@ Page({
   },
 
   setDate(event: WechatMiniprogram.CustomEvent<{ value: string }>) { this.setData({ date: event.detail.value }); },
-  setSlot(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
-    const slotIndex = Number(event.detail.value);
+  pickSlot(event: WechatMiniprogram.BaseEvent<Record<string, never>, { index: number }>) {
+    if (this.data.busy) return;
+    const slotIndex = Number(event.currentTarget.dataset.index);
     const slot = MEAL_SLOTS[slotIndex];
     if (slot) this.setData({ slotIndex, slot, time: '', defaultTime: MEAL_DEFAULT_TIMES[slot] });
   },

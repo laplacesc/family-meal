@@ -1,34 +1,282 @@
-.page {
-  padding: 72rpx 0 48rpx;
+.banner {
+  margin: 16rpx 32rpx 0;
 }
 
-.brand {
-  padding: 0 48rpx;
+.welcome {
+  padding: 48rpx 40rpx 8rpx;
+}
+
+.welcome-name {
   font-size: 56rpx;
+  font-weight: 700;
+  color: #2b4c9b;
+  letter-spacing: 6rpx;
+  margin-bottom: 12rpx;
+}
+
+/* Household hero */
+.household-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding-bottom: 24rpx;
+  border-bottom: 1rpx solid #dde3ee;
+}
+
+.household-name {
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 2rpx;
+}
+
+.switch-link {
+  flex-shrink: 0;
+  font-size: 26rpx;
+  color: #2b4c9b;
+}
+
+.household-foot {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding-top: 24rpx;
+}
+
+.stack {
+  display: flex;
+  padding-left: 14rpx;
+}
+
+.stack-face {
+  width: 64rpx;
+  height: 64rpx;
+  margin-left: -14rpx;
+  border-radius: 50%;
+  border: 3rpx solid #ffffff;
+  box-sizing: border-box;
+  background: #e8edf7;
+}
+
+.stack-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3rpx solid #2b4c9b;
+  color: #2b4c9b;
+  font-size: 24rpx;
+  background: #ffffff;
+}
+
+/* Entry tiles */
+.entries {
+  display: flex;
+  gap: 20rpx;
+  margin: 0 32rpx;
+}
+
+.entry {
+  position: relative;
+  flex: 1;
+  min-height: 200rpx;
+  padding: 28rpx;
+  border-radius: 24rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.entry-meals {
+  background: #2b4c9b;
+  color: #ffffff;
+}
+
+.entry-dishes {
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+}
+
+.entry-pressed {
+  opacity: 0.85;
+}
+
+.entry-title {
+  font-size: 34rpx;
   font-weight: 600;
-  letter-spacing: 8rpx;
 }
 
-.tagline {
-  padding: 0 48rpx;
-  margin-top: 12rpx;
-  color: #8a8478;
+.entry-sub {
+  font-size: 24rpx;
+  opacity: 0.8;
 }
 
-.state,
-.page > .error {
-  padding: 24rpx 48rpx;
+.entry-dishes .entry-sub {
+  color: #6b7385;
+  opacity: 1;
 }
 
+/* A faint porcelain rim in the corner of the cobalt tile. */
+.entry-rim {
+  position: absolute;
+  right: -60rpx;
+  bottom: -60rpx;
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: 50%;
+  border: 4rpx solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 0 0 16rpx rgba(255, 255, 255, 0.06);
+}
+
+/* Members */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding-bottom: 20rpx;
+}
+
+.section-name {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.count-pill {
+  padding: 2rpx 16rpx;
+  border-radius: 999rpx;
+  background: #eef1f6;
+  color: #6b7385;
+  font-size: 22rpx;
+}
+
+.member {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 24rpx 0;
+  border-top: 1rpx solid #dde3ee;
+}
+
+.member-avatar {
+  width: 80rpx;
+  height: 80rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.member-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3rpx solid #2b4c9b;
+  color: #2b4c9b;
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.member-self {
+  background: #2b4c9b;
+  color: #ffffff;
+}
+
+.member-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-name {
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.member-tags {
+  display: flex;
+  gap: 8rpx;
+  margin-top: 6rpx;
+}
+
+.tag {
+  padding: 0 12rpx;
+  border-radius: 8rpx;
+  border: 1rpx solid #dde3ee;
+  color: #6b7385;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.tag-owner {
+  background: #2b4c9b;
+  border-color: #2b4c9b;
+  color: #ffffff;
+}
+
+.tag-cook {
+  background: #e8edf7;
+  border-color: #e8edf7;
+  color: #2b4c9b;
+}
+
+.cook-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  flex-shrink: 0;
+}
+
+.cook-label {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.remove-link {
+  flex-shrink: 0;
+  padding: 12rpx 0 12rpx 16rpx;
+  font-size: 26rpx;
+  color: #8b94a8;
+}
+
+/* Invite */
+.pair {
+  display: flex;
+  gap: 16rpx;
+}
+
+.pair button {
+  flex: 1;
+  font-size: 28rpx;
+}
+
+.invite-code {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  background: #f4f6fa;
+  border-radius: 16rpx;
+  word-break: break-all;
+}
+
+.invite-token {
+  font-size: 26rpx;
+  color: #2b4c9b;
+}
+
+/* Profile */
 .profile {
   display: flex;
   align-items: center;
   gap: 24rpx;
+  margin-top: 16rpx;
 }
 
 .avatar-button {
-  width: 128rpx;
-  height: 128rpx;
+  width: 120rpx;
+  height: 120rpx;
   padding: 0;
   margin: 0;
   border-radius: 50%;
@@ -42,17 +290,18 @@
 }
 
 .avatar {
-  width: 128rpx;
-  height: 128rpx;
+  width: 120rpx;
+  height: 120rpx;
 }
 
 .avatar-empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #efe9dc;
-  color: #a89f8a;
-  font-size: 22rpx;
+  background: #2b4c9b;
+  color: #ffffff;
+  font-size: 36rpx;
+  font-weight: 600;
 }
 
 .profile-fields {
@@ -60,51 +309,20 @@
   min-width: 0;
 }
 
-.entries {
+.field-label {
+  font-size: 22rpx;
+}
+
+.nickname {
+  margin-top: 8rpx;
+}
+
+.profile-save {
   display: flex;
-  gap: 16rpx;
+  justify-content: flex-end;
+  margin-top: 20rpx;
 }
 
-.entry {
-  flex: 1;
-}
-
-.member {
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  padding: 20rpx 0;
-  border-top: 1rpx solid #ece6d9;
-}
-
-.member-avatar {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.member-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.cook-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-}
-
-.invite-code {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16rpx;
-  margin-top: 16rpx;
-  word-break: break-all;
-}
-
-.leave {
-  margin: 24rpx;
-  color: #b5452f;
+.danger {
+  margin: 16rpx 32rpx 0;
 }

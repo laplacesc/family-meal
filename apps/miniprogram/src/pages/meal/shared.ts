@@ -26,12 +26,25 @@ export const mealTime = (expectedAt: string, timezone: string) => {
   return `${parts.hour}:${parts.minute}`;
 };
 
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+/** `YYYY-MM-DD` → the pieces of the date block: day number, month, weekday. */
+function dateParts(date: string) {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return { day: date, month: '', weekday: '' };
+  return { day: String(day), month: `${month}月`, weekday: WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] };
+}
+
 export function presentMeal(meal: MealView, timezone: string) {
+  const parts = dateParts(meal.date);
   return {
     ...meal,
     slotLabel: SLOT_LABELS[meal.slot],
     statusLabel: statusLabels[meal.status],
     timeLabel: mealTime(meal.expectedAt, timezone),
     cookLabel: meal.cookId ? (meal.cookNickname ?? '家庭成员') : '还没有负责厨师',
+    dayLabel: parts.day,
+    monthLabel: parts.month,
+    weekdayLabel: parts.weekday,
   };
 }
