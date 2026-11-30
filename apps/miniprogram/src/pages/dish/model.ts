@@ -1,4 +1,5 @@
 import type { DISH_SORTS, DishRating, DishRevisionStatus, DishStatus } from '@family-meal/shared';
+import { wallClock } from '../../services/wall-clock';
 
 export type DishSort = (typeof DISH_SORTS)[number];
 
@@ -27,16 +28,8 @@ export function revisionStatusText(status: DishRevisionStatus): string {
 
 /** Compare local calendar days, rather than elapsed 24-hour periods. */
 export function orderRecencyFormatter(timezone: string, now = Date.now()) {
-  const format = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit',
-  });
   const calendarDay = (instant: number) => {
-    let year = 0, month = 0, day = 0;
-    for (const part of format.formatToParts(instant)) {
-      if (part.type === 'year') year = Number(part.value);
-      else if (part.type === 'month') month = Number(part.value);
-      else if (part.type === 'day') day = Number(part.value);
-    }
+    const { year, month, day } = wallClock(instant, timezone);
     return Date.UTC(year, month - 1, day) / 86_400_000;
   };
   const today = calendarDay(now);

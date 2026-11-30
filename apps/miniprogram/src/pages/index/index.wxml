@@ -153,7 +153,9 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
           <button class="primary" open-type="share" disabled="{{sharing}}">
             <image class="pair-icon" src="/pages/index/share.svg" aria-hidden="true" />分享邀请卡片
           </button>
-          <button wx:if="{{!inviteToken}}" class="secondary" disabled="{{sharing}}" loading="{{sharing}}" bindtap="prepareInvite">生成邀请码</button>
+          <button wx:if="{{!inviteToken}}" class="secondary" disabled="{{sharing}}" loading="{{sharing}}" bindtap="prepareInvite">
+            <image wx:if="{{!sharing}}" class="pair-icon" src="/pages/index/code.svg" aria-hidden="true" />生成邀请码
+          </button>
         </view>
         <view wx:if="{{inviteToken}}" class="invite-code">
           <text selectable class="invite-token">{{inviteToken}}</text>

@@ -1,5 +1,6 @@
 import type { MealStatus, MealView, OrderItemStatus } from '@family-meal/shared';
 import { SLOT_LABELS } from '../../services/format';
+import { wallClock } from '../../services/wall-clock';
 
 const statusLabels: Record<MealStatus, string> = {
   pending_claim: '待认领', open: '点单中', locked: '已截单', served: '已开饭', cancelled: '已取消', expired: '已过期',
@@ -8,22 +9,15 @@ export const itemStatusLabels: Record<OrderItemStatus, string | null> = {
   submitted: '待处理', accepted: '已接受', rejected: '已拒绝', withdrawn: '已撤回', completed: '已完成', void: null,
 };
 
-// Render wall-clock values in the household timezone, independent of the device's timezone.
-function wallParts(instant: string | number, timezone: string): Record<string, string> {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: timezone,
-    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(instant));
-  return Object.fromEntries(parts.map((part): [string, string] => [part.type, part.value]));
-}
+const pad = (value: number) => String(value).padStart(2, '0');
 
 export const today = (timezone: string) => {
-  const parts = wallParts(Date.now(), timezone);
-  return `${parts.year}-${parts.month}-${parts.day}`;
+  const { year, month, day } = wallClock(Date.now(), timezone);
+  return `${year}-${pad(month)}-${pad(day)}`;
 };
 export const mealTime = (expectedAt: string, timezone: string) => {
-  const parts = wallParts(expectedAt, timezone);
-  return `${parts.hour}:${parts.minute}`;
+  const { hour, minute } = wallClock(Date.parse(expectedAt), timezone);
+  return `${pad(hour)}:${pad(minute)}`;
 };
 
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
