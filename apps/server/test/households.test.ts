@@ -327,7 +327,7 @@ describe('create household and list (3.5)', () => {
   it('creates a household owned by the creator and lists it', async () => {
     const who = await login('creator');
     const created = await createHousehold(who, ' 周家饭桌 ');
-    expect(created).toEqual({ id: expect.any(String), name: '周家饭桌', timezone: 'Asia/Shanghai', isCook: false, isOwner: true });
+    expect(created).toEqual({ id: expect.any(String), name: '周家饭桌', timezone: 'Asia/Shanghai', isCook: false, isOwner: true, createdAt: clock.toISOString() });
     const [row] = await db.select().from(memberships).where(eq(memberships.householdId, created.id));
     expect(row).toMatchObject({ userId: who.id, isOwner: true, isCook: false, leftAt: null });
     expect((await call(who, 'GET', '/households')).json()).toEqual({ households: [created] });
@@ -368,13 +368,14 @@ describe('invites (3.6)', () => {
     const guest = await login('guest');
     const preview = await call(guest, 'GET', `/invites/${created.token}`);
     expect(preview.json<InvitePreview>()).toEqual({
-      household: { id: household.id, name: '周家饭桌' },
+      household: { id: household.id, name: '周家饭桌', memberCount: 1 },
       inviter: { id: owner.id, nickname: '阿爸', avatarUrl: null },
       isMember: false,
     });
     const joined = await join(guest, created.token);
     expect(joined.statusCode).toBe(200);
-    expect(joined.json()).toEqual({ id: household.id, name: '周家饭桌', timezone: 'Asia/Shanghai', isCook: false, isOwner: false });
+    expect(joined.json()).toEqual({ id: household.id, name: '周家饭桌', timezone: 'Asia/Shanghai', isCook: false, isOwner: false, createdAt: household.createdAt });
+    expect((await call(guest, 'GET', `/invites/${created.token}`)).json<InvitePreview>().household.memberCount).toBe(2);
     expect((await call(guest, 'GET', `/households/${household.id}/members`, undefined, household.id)).statusCode).toBe(200);
   });
 

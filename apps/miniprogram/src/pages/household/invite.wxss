@@ -8,19 +8,19 @@ page {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 48rpx 40rpx 48rpx;
+  padding: 48rpx 40rpx calc(48rpx + env(safe-area-inset-bottom));
 }
 
 .inviter {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20rpx;
+  gap: 24rpx;
 }
 
 .inviter-avatar {
-  width: 104rpx;
-  height: 104rpx;
+  width: 112rpx;
+  height: 112rpx;
   border-radius: 50%;
   border: 4rpx solid #ffffff;
   box-shadow: 0 0 0 2rpx #dde3ee;
@@ -39,8 +39,8 @@ page {
 }
 
 .inviter-line {
-  font-size: 30rpx;
-  font-weight: 600;
+  font-size: 32rpx;
+  font-weight: 500;
 }
 
 .invite-body {
@@ -50,7 +50,7 @@ page {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 48rpx;
+  gap: 56rpx;
 }
 
 /* The household name served on a blue-and-white plate. */
@@ -87,7 +87,7 @@ page {
 }
 
 .household-name {
-  font-size: 52rpx;
+  font-size: 56rpx;
   font-weight: 700;
   color: #2b4c9b;
   text-align: center;
@@ -96,9 +96,26 @@ page {
   word-break: break-all;
 }
 
+.member-count {
+  margin-top: 20rpx;
+  padding: 4rpx 20rpx;
+  border-radius: 999rpx;
+  background: rgba(43, 76, 155, 0.08);
+  color: #2b4c9b;
+  font-size: 24rpx;
+  font-weight: 500;
+  letter-spacing: 2rpx;
+}
+
 .invite-copy {
   max-width: 480rpx;
   text-align: center;
+}
+
+/* Design: 14px relaxed copy; the error line keeps its own size. */
+.muted.invite-copy {
+  font-size: 28rpx;
+  line-height: 1.625;
 }
 
 .invite-actions {

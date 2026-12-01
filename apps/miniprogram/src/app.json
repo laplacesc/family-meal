@@ -8,6 +8,7 @@
     "pages/meal/list",
     "pages/meal/form",
     "pages/meal/detail",
+    "pages/meal/order",
     "pages/review/form"
   ],
   "window": {

@@ -1,0 +1,523 @@
+/* Sizes follow docs/design/stitch/order_pick.html and order_notes.html at 1px = 2rpx. */
+.with-bar {
+  padding-top: 0;
+  padding-bottom: calc(200rpx + env(safe-area-inset-bottom));
+}
+
+/* Pick step: meal strip, search and sort stay on top while the list scrolls. */
+.pick-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #f4f6fa;
+  border-bottom: 1rpx solid #dde3ee;
+}
+
+.meal-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 32rpx;
+}
+
+.meal-strip-title {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.strip-mark {
+  width: 12rpx;
+  height: 28rpx;
+  border-radius: 999rpx;
+  background: #2b4c9b;
+}
+
+.cook-pill {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  border: 1rpx solid rgba(43, 76, 155, 0.2);
+  background: #eef3ff;
+  color: #2b4c9b;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.search-bar {
+  padding: 0 32rpx 20rpx;
+}
+
+.search-field {
+  position: relative;
+}
+
+.search-icon {
+  position: absolute;
+  left: 24rpx;
+  top: 20rpx;
+  width: 32rpx;
+  height: 32rpx;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+  height: 72rpx;
+  line-height: 72rpx;
+  padding: 0 72rpx;
+  font-size: 26rpx;
+}
+
+/* 72rpx tap target around the 32rpx clear dot. */
+.search-clear {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 72rpx;
+  height: 72rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1;
+}
+
+.search-clear-dot {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: #e5e9f2;
+  color: #6b7385;
+  font-size: 24rpx;
+  line-height: 32rpx;
+  text-align: center;
+}
+
+.sort-row {
+  display: flex;
+  gap: 16rpx;
+  padding: 0 32rpx 24rpx;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  height: 56rpx;
+  padding: 0 24rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.chip-active {
+  padding: 0 28rpx;
+  background: #2b4c9b;
+  border-color: #2b4c9b;
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.dish-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  padding: 20rpx 24rpx 0;
+}
+
+.dish-row {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  min-height: 144rpx;
+  box-sizing: border-box;
+  padding: 20rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+}
+
+.dish-row-selected {
+  background: rgba(238, 243, 255, 0.4);
+  border-color: rgba(43, 76, 155, 0.25);
+  box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.05);
+}
+
+.dish-row-ordered {
+  background: #fafbfd;
+  opacity: 0.75;
+}
+
+.dish-row-ordered .dish-name {
+  color: #6b7385;
+  font-weight: 500;
+}
+
+.dish-cover,
+.picked-cover {
+  flex-shrink: 0;
+  width: 112rpx;
+  height: 112rpx;
+  box-sizing: border-box;
+  border: 1rpx solid #dde3ee;
+  border-radius: 20rpx;
+  overflow: hidden;
+  background: #e9eef6;
+}
+
+.picked-cover {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 24rpx;
+}
+
+.dish-cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dish-cover-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 8rpx;
+  box-sizing: border-box;
+  color: #8b94a8;
+  font-size: 22rpx;
+  text-align: center;
+  overflow: hidden;
+}
+
+.dish-body,
+.picked-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.dish-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dish-meta {
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.rating-average {
+  color: #c98a1b;
+  font-weight: 500;
+  margin-right: 8rpx;
+}
+
+.check {
+  flex-shrink: 0;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  border: 4rpx solid #dde3ee;
+  background: #ffffff;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.check-on {
+  background: #2b4c9b;
+  border-color: #2b4c9b;
+  box-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.05);
+}
+
+.check-mark {
+  color: #ffffff;
+  font-size: 32rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ordered-tag {
+  flex-shrink: 0;
+  padding: 8rpx 20rpx;
+  border-radius: 12rpx;
+  border: 1rpx solid #dde3ee;
+  background: rgba(240, 243, 248, 0.5);
+  color: #6b7385;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.list-end {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  padding: 48rpx 0;
+  color: #8b94a8;
+  font-size: 24rpx;
+}
+
+.list-end-dash {
+  width: 32rpx;
+  height: 1rpx;
+  background: #dde3ee;
+}
+
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 20rpx 32rpx calc(20rpx + env(safe-area-inset-bottom));
+  background: #ffffff;
+  border-top: 1rpx solid #dde3ee;
+  box-shadow: 0 -8rpx 24rpx rgba(0, 0, 0, 0.03);
+}
+
+.order-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+}
+
+.order-count {
+  flex: 1;
+  min-width: 0;
+}
+
+.count-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+}
+
+.count-label {
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.count-number {
+  color: #2b4c9b;
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.picked-names {
+  margin-top: 4rpx;
+  color: #6b7385;
+  font-size: 22rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.order-bar .order-action {
+  flex-shrink: 0;
+  width: auto;
+  margin: 0;
+  padding: 0 40rpx;
+  height: 80rpx;
+  border-radius: 20rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+/* Notes step */
+.notes-head {
+  padding: 24rpx 32rpx 28rpx;
+}
+
+.notes-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.notes-heading {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.notes-hint {
+  margin-top: 12rpx;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.picked-card {
+  margin: 0 32rpx 32rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+  box-shadow: 0 2rpx 6rpx rgba(28, 35, 51, 0.04);
+  overflow: hidden;
+}
+
+.picked-row {
+  padding: 28rpx;
+  border-bottom: 1rpx solid #dde3ee;
+}
+
+.picked-row:last-child {
+  border-bottom: none;
+}
+
+.picked-head {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+
+.picked-main .dish-name {
+  font-weight: 500;
+}
+
+.add-note {
+  align-self: flex-start;
+  color: #2b4c9b;
+  font-size: 24rpx;
+  font-weight: 500;
+}
+
+.remove-link {
+  flex-shrink: 0;
+  padding: 8rpx 0 8rpx 16rpx;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.note-field {
+  margin-top: 20rpx;
+  padding-top: 16rpx;
+  border-top: 1rpx solid #eef1f6;
+}
+
+.note-box {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  height: 68rpx;
+  padding: 0 20rpx;
+  box-sizing: border-box;
+  background: #f4f6fa;
+  border: 1rpx solid #dde3ee;
+  border-radius: 16rpx;
+}
+
+.note-box-active {
+  background: #ffffff;
+  border-color: #2b4c9b;
+}
+
+.note-prefix {
+  flex-shrink: 0;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.note-input {
+  flex: 1;
+  min-width: 0;
+  height: 68rpx;
+  line-height: 68rpx;
+  font-size: 26rpx;
+}
+
+.note-count {
+  flex-shrink: 0;
+  color: #8b94a8;
+  font-size: 22rpx;
+}
+
+.quick-notes {
+  margin: 0 32rpx 32rpx;
+}
+
+.quick-label {
+  margin-bottom: 16rpx;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.quick-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.quick-chip {
+  padding: 8rpx 24rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  color: #1c2333;
+  font-size: 24rpx;
+}
+
+.back-pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  margin: 0 32rpx;
+  height: 88rpx;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+  color: #1c2333;
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.back-pick::after {
+  border: none;
+}
+
+.back-arrow {
+  color: #6b7385;
+}
+
+.submit-error {
+  padding: 0 32rpx;
+}
+
+.count-number-ink {
+  color: #1c2333;
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.order-bar .count-label {
+  font-size: 26rpx;
+}
+
+.order-bar .submit-action {
+  height: 88rpx;
+  padding: 0 56rpx;
+  border-radius: 24rpx;
+  font-size: 30rpx;
+  font-weight: 500;
+}

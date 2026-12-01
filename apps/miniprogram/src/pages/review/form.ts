@@ -1,6 +1,7 @@
 import type { MealDetail, Review, UserProfile } from '@family-meal/shared';
+import { MEAL_SLOT_LABELS } from '@family-meal/shared/constants';
 import type { AppGlobal } from '../../app';
-import { SLOT_LABELS, errorMessage, formatDate } from '../../services/format';
+import { errorMessage, formatDate } from '../../services/format';
 
 /** One word per star count, shown beside the star row. */
 const ratingLabels = ['一般', '还行', '不错', '好吃', '绝了'];
@@ -24,6 +25,8 @@ Page({
     text: '',
     editing: false,
     reviewId: '',
+    /** Textarea has focus: WXSS has no :focus-within, so the box border follows this. */
+    focused: false,
   },
 
   onLoad(options) {
@@ -57,7 +60,7 @@ Page({
         : null;
       this.setData({
         ready: true, householdId, dishName: item.dishName, coverUrl: item.coverUrl ?? '',
-        mealDate: formatDate(meal.date), slotLabel: SLOT_LABELS[meal.slot],
+        mealDate: formatDate(meal.date), slotLabel: MEAL_SLOT_LABELS[meal.slot],
         ratingIndex: (own?.rating ?? 5) - 1, text: own?.text ?? '',
         editing: own !== null, reviewId: own?.id ?? '',
       });
@@ -75,6 +78,9 @@ Page({
   },
   setText(event: WechatMiniprogram.CustomEvent<{ value: string }>) {
     this.setData({ text: event.detail.value });
+  },
+  setFocused(event: WechatMiniprogram.CustomEvent) {
+    this.setData({ focused: event.type === 'focus' });
   },
 
   async submit() {

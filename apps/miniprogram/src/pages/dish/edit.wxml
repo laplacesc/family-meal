@@ -1,4 +1,4 @@
-<view class="screen with-bar">
+<view class="screen">
   <view wx:if="{{loading}}" class="muted state">加载中…</view>
 
   <view wx:elif="{{!allow || error}}" class="error state">
@@ -139,7 +139,7 @@
             data-key="{{item.key}}"
             data-dir="prev"
             bindtap="onMoveIngredient"
-          >↑</view>
+          ><image class="icon-img" src="/pages/dish/arrow-up.svg" mode="aspectFit" /></view>
           <view
             class="icon-btn {{index === ingredients.length - 1 ? 'off' : ''}}"
             aria-role="button"
@@ -147,14 +147,14 @@
             data-key="{{item.key}}"
             data-dir="next"
             bindtap="onMoveIngredient"
-          >↓</view>
+          ><image class="icon-img" src="/pages/dish/arrow-down.svg" mode="aspectFit" /></view>
           <view
-            class="icon-btn icon-btn-danger"
+            class="icon-btn"
             aria-role="button"
             aria-label="删除用料"
             data-key="{{item.key}}"
             bindtap="onRemoveIngredient"
-          >×</view>
+          ><image class="icon-img" src="/pages/dish/delete.svg" mode="aspectFit" /></view>
         </view>
       </view>
     </view>
@@ -221,7 +221,7 @@
       <text>提交后将进行内容审核，通过后对成员可见。</text>
     </view>
 
-    <view class="bottom-bar">
+    <view class="submit">
       <button class="primary" disabled="{{saving}}" bindtap="onSubmit">{{saving ? '提交中…' : '提交审核'}}</button>
     </view>
   </block>

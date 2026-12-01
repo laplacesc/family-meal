@@ -14,15 +14,36 @@
 
 .hero {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   padding: 32rpx 0 8rpx;
 }
 
 .hero-bowl {
   width: 416rpx;
   height: 416rpx;
-  border-width: 8rpx;
-  padding: 8rpx;
+  border-width: 6rpx;
+  padding: 4rpx;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 24rpx;
+}
+
+.dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 6rpx;
+  background: #dde3ee;
+}
+
+/* Active page stretches into a 32x12 pill. */
+.dot-active {
+  width: 32rpx;
+  background: #2b4c9b;
 }
 
 .head {
@@ -44,19 +65,36 @@
   margin-top: 12rpx;
 }
 
-.rating-average {
-  color: #D97706;
-  font-weight: 600;
+/* Design: average and count in one plain colour; only the stars are amber. */
+.rating-text {
+  color: #63708a;
+  font-size: 28rpx;
+  font-weight: 500;
 }
 
 .desc {
   margin-top: 24rpx;
   padding-top: 24rpx;
-  border-top: 1rpx solid #dde3ee;
+  border-top: 1rpx solid #f0f3f8;
   white-space: pre-wrap;
   word-break: break-all;
+  font-size: 28rpx;
   line-height: 1.7;
-  color: #4a5266;
+  color: #4b5563;
+}
+
+/* Design: sheet headings are 16px medium over a faint divider, lighter than the global section title. */
+.section-title {
+  font-size: 32rpx;
+  font-weight: 500;
+  border-bottom-color: #f0f3f8;
+  margin-bottom: 16rpx;
+}
+
+.section-note {
+  color: #63708a;
+  font-size: 24rpx;
+  font-weight: 400;
 }
 
 .ingredient-row {
@@ -64,7 +102,12 @@
   justify-content: space-between;
   align-items: center;
   gap: 16rpx;
-  padding: 20rpx 0;
+  padding: 18rpx 0;
+  font-size: 28rpx;
+}
+
+.ingredient-row + .ingredient-row {
+  border-top: 1rpx solid #f4f6fa;
 }
 
 .ingredient-name {
@@ -74,7 +117,8 @@
 
 .ingredient-amount {
   flex-shrink: 0;
-  color: #4a5266;
+  color: #63708a;
+  font-weight: 500;
 }
 
 .step {
@@ -84,8 +128,8 @@
 }
 
 .step-index {
-  width: 44rpx;
-  height: 44rpx;
+  width: 48rpx;
+  height: 48rpx;
   border-radius: 50%;
   background: #2b4c9b;
   color: #ffffff;
@@ -94,7 +138,7 @@
   justify-content: center;
   flex-shrink: 0;
   font-size: 24rpx;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .step-body {
@@ -103,13 +147,22 @@
 }
 
 .step-text {
+  font-size: 28rpx;
   line-height: 1.7;
+}
+
+/* Tall photos are capped so one step image can't push the rest of the recipe off screen. */
+.step-image-frame {
+  margin-top: 20rpx;
+  max-height: 288rpx;
+  overflow: hidden;
+  border: 1rpx solid #dde3ee;
+  border-radius: 16rpx;
+  background: #f4f6fa;
 }
 
 .step-image {
   display: block;
-  margin-top: 16rpx;
-  border-radius: 16rpx;
   width: 100%;
 }
 
@@ -122,21 +175,24 @@
 }
 
 .review + .review {
-  border-top: 1rpx solid #dde3ee;
+  border-top: 1rpx solid #f0f3f8;
 }
 
 .review-author {
-  font-weight: 600;
+  font-size: 28rpx;
+  font-weight: 500;
 }
 
 .review-text {
   margin-top: 8rpx;
+  font-size: 28rpx;
   line-height: 1.6;
 }
 
 .review-meta {
   margin-top: 8rpx;
-  font-size: 22rpx;
+  font-size: 24rpx;
+  color: #8c98ac;
 }
 
 .bottom-bar {

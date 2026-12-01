@@ -1,76 +1,35 @@
-import { PAGE_SIZE_MAX } from '@family-meal/shared/constants';
-import type { DishListResponse, MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
+import type { MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import type { ApiClient } from '../../services/api';
 import { errorMessage } from '../../services/format';
 import { itemStatusLabels, presentMeal } from './shared';
-import { cookTemplates, loadTemplates, orderTemplates, promptSubscriptions } from './subscriptions';
+import type { MealCard } from './shared';
+import { cookTemplates, loadTemplates, promptSubscriptions } from './subscriptions';
 import type { Templates } from './subscriptions';
-
-interface DishChoice {
-  id: string;
-  name: string;
-}
 
 type TimePickerAction = 'claim' | 'change';
 type PrepLineView = Omit<PrepList['lines'][number], 'orders'> & { orderSummary: string };
-
-/** Every listed dish for the picker, following the list's pages. */
-async function listedDishes(api: ApiClient): Promise<DishChoice[]> {
-  const choices: DishChoice[] = [];
-  let cursor: string | null = null;
-  do {
-    const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
-    const page: DishListResponse = await api.request<DishListResponse>({ path: `/dishes?limit=${PAGE_SIZE_MAX}${query}` });
-    for (const dish of page.dishes) if (dish.status === 'listed') choices.push({ id: dish.id, name: dish.name });
-    cursor = page.nextCursor;
-  } while (cursor);
-  return choices;
-}
 
 interface ModalResult {
   confirmed: boolean;
   value: string;
 }
 
+/** Only pass the fields that are set: wx.showModal fails on an `undefined` field instead of ignoring it. */
 function showModal(title: string, options: { placeholder?: string; editable?: boolean; content?: string } = {}): Promise<ModalResult> {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     wx.showModal({
       title,
-      editable: options.editable,
-      placeholderText: options.placeholder,
-      content: options.content,
+      ...(options.editable ? { editable: true } : {}),
+      ...(options.placeholder ? { placeholderText: options.placeholder } : {}),
+      ...(options.content ? { content: options.content } : {}),
       confirmText: '确定',
       cancelText: '取消',
       success(result) {
         resolve({ confirmed: result.confirm, value: result.content ?? '' });
       },
-      fail() { resolve({ confirmed: false, value: '' }); },
+      fail(error) { reject(new Error(error.errMsg)); },
     });
   });
-}
-
-const ACTION_SHEET_MAX = 6;
-
-/** wx.showActionSheet shows at most 6 entries, so longer menus page with a trailing “更多” entry. */
-async function pickDish(dishes: readonly DishChoice[]): Promise<DishChoice> {
-  for (let start = 0; ; ) {
-    const rest = dishes.length - start;
-    const pageSize = rest > ACTION_SHEET_MAX ? ACTION_SHEET_MAX - 1 : rest;
-    const page = dishes.slice(start, start + pageSize);
-    const more = rest > pageSize;
-    // Executor form: Promise.withResolvers (ES2024) is missing from WeChat's JS engines.
-    const tapIndex = await new Promise<number>((resolve, reject) => {
-      wx.showActionSheet({
-        itemList: [...page.map(({ name }) => name), ...(more ? ['更多菜品…'] : [])],
-        success: result => resolve(result.tapIndex),
-        fail: () => reject(new Error('已取消')),
-      });
-    });
-    const dish = page[tapIndex];
-    if (dish) return dish;
-    start = more ? start + pageSize : 0;
-  }
 }
 
 Page({
@@ -81,11 +40,9 @@ Page({
     error: '',
     mealId: '',
     householdId: '',
-    householdName: '',
     userId: '',
-    meal: null as null | ReturnType<typeof presentMeal>,
+    meal: null as null | MealCard,
     items: [] as (OrderItemView & { statusLabel: string | null })[],
-    dishes: [] as DishChoice[],
     prep: null as null | { lines: PrepLineView[] },
     canOrder: false,
     canClaim: false,
@@ -134,16 +91,10 @@ Page({
         ...item,
         statusLabel: itemStatusLabels[item.status],
       }));
-      const dishRequests: Promise<unknown>[] = [loadTemplates(api)];
-      let dishes: DishChoice[] = [];
+      const requests: Promise<unknown>[] = [loadTemplates(api)];
       let prep: { lines: PrepLineView[] } | null = null;
-      if (canOrder) {
-        dishRequests.push(
-          listedDishes(api).then(result => { dishes = result; }),
-        );
-      }
       if (isCook) {
-        dishRequests.push(
+        requests.push(
           api.request<PrepList>({ path: `/meals/${this.data.mealId}/prep` })
             .then(result => {
               prep = {
@@ -156,11 +107,11 @@ Page({
             }),
         );
       }
-      const results = await Promise.all(dishRequests);
+      const results = await Promise.all(requests);
       const templates = results[0] as Templates;
       this.setData({
-        meal: presented, items, dishes, prep,
-        householdId, householdName: household.name, userId: me.id,
+        meal: presented, items, prep,
+        householdId, userId: me.id,
         canOrder, canClaim, isCook, isInitiator, canManage, canServe, canCancel, templates,
         ready: true,
       });
@@ -171,27 +122,9 @@ Page({
     }
   },
 
-  async addItem() {
-    const { dishes, templates, mealId, busy } = this.data;
-    if (busy || !dishes.length) return;
-    const { api } = getApp<AppGlobal>();
-    this.setData({ busy: true, error: '' });
-    try {
-      await promptSubscriptions(api, templates, orderTemplates);
-      const dish = await pickDish(dishes);
-      const note = await showModal('补充备注', { editable: true, placeholder: '少辣、不放香菜等（可选）' });
-      if (!note.confirmed) throw new Error('已取消');
-      const text = note.value.trim();
-      await api.request<OrderItemView>({ path: `/meals/${mealId}/items`, method: 'POST', data: { dishId: dish.id, ...(text ? { note: text } : {}) } });
-      getApp<AppGlobal>().changes.touch('meals', 'dishes');
-      wx.showToast({ title: '已提交', icon: 'success' });
-      await this.load();
-    } catch (error) {
-      const message = errorMessage(error, '点单失败，请重试');
-      if (message !== '已取消') this.setData({ error: message });
-    } finally {
-      this.setData({ busy: false });
-    }
+  addItem() {
+    const { mealId, householdId } = this.data;
+    wx.navigateTo({ url: `/pages/meal/order?id=${mealId}&householdId=${householdId}` });
   },
 
   async itemAction(event: WechatMiniprogram.CustomEvent<{ action: string; id: string }>) {

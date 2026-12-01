@@ -111,7 +111,7 @@ it('publishes a moderated dish, serves a claimed meal, reviews the completed ord
     expect(providers.sender.sent).toEqual([
       ['claimed', { time1: { value: '2026年3月1日 19:00' } }],
       ['rejected', { thing1: { value: '番茄炒蛋' }, thing2: { value: '食材不够' } }],
-      ['served', { thing1: { value: '3月1日晚餐' } }],
+      ['served', { thing1: { value: '3月1日晚饭' } }],
     ].map(([templateId, data]) => ({ openid: 'openid-member', templateId, data, page: `pages/meal/detail?id=${meal.id}&householdId=${householdId}` })));
   } finally {
     await app.close();

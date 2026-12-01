@@ -1,7 +1,7 @@
-import { ingredientAmount } from '@family-meal/shared/constants';
+import { MEAL_SLOT_LABELS, ingredientAmount } from '@family-meal/shared/constants';
 import type { DishDetail, Review } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { SLOT_LABELS, errorMessage, formatDate } from '../../services/format';
+import { errorMessage, formatDate } from '../../services/format';
 import {
   DISH_STATUS_TEXT,
   ratingSummary,
@@ -58,6 +58,7 @@ Page({
     name: '',
     description: '',
     gallery: [] as GalleryImage[],
+    galleryIndex: 0,
     ingredients: [] as IngredientView[],
     steps: [] as StepView[],
     rating: ratingSummary(null),
@@ -114,6 +115,7 @@ Page({
       name: content.name,
       description: content.description,
       gallery: content.images.map((image) => ({ id: image.id, url: image.url })),
+      galleryIndex: 0,
       ingredients: content.ingredients.map((ingredient) => ({
         key: key(),
         name: ingredient.name,
@@ -137,8 +139,12 @@ Page({
       author: review.author.nickname ?? '家人',
       starsText: stars(review.rating),
       text: review.text ?? '',
-      meal: `${formatDate(review.meal.date)} ${SLOT_LABELS[review.meal.slot]}`,
+      meal: `${formatDate(review.meal.date)} ${MEAL_SLOT_LABELS[review.meal.slot]}`,
     };
+  },
+
+  onGalleryChange(event: WechatMiniprogram.SwiperChange) {
+    this.setData({ galleryIndex: event.detail.current });
   },
 
   onPreviewImage(event: TapEvent) {

@@ -22,9 +22,15 @@
   font-size: 24rpx;
 }
 
+/* Design: the rating sheet sits 40rpx below the dish with 40rpx inner padding. */
+.rate-card {
+  margin-top: 40rpx;
+  padding: 40rpx;
+}
+
 .rate-title {
   font-size: 28rpx;
-  margin-bottom: 16rpx;
+  margin-bottom: 24rpx;
 }
 
 /* Stars on the left, the one-word verdict on the right of the same row. */
@@ -48,7 +54,7 @@
   justify-content: center;
   font-size: 56rpx;
   line-height: 1;
-  color: #c9d0e0;
+  color: #dde3ee;
 }
 
 .star-on {
@@ -57,9 +63,9 @@
 
 .rating-word {
   min-width: 0;
-  color: #a06d10;
+  color: #c98a1b;
   font-size: 28rpx;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* The border belongs to the box so the counter sits inside it, bottom-right. */
@@ -70,6 +76,11 @@
   background: #ffffff;
   border: 1rpx solid #dde3ee;
   border-radius: 16rpx;
+}
+
+/* Cobalt edge while typing, as the design's focus-within. */
+.review-box-focus {
+  border-color: #2b4c9b;
 }
 
 .review-text {

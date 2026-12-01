@@ -7,10 +7,19 @@
   font-weight: 500;
 }
 
+.form-sub {
+  font-size: 28rpx;
+}
+
+/* Design rows: 14px labels at 80% ink, 28rpx vertical padding (the slot block gets 32rpx). */
 .field {
   display: block;
-  padding: 32rpx 0;
+  padding: 28rpx 0;
   border-bottom: 1rpx solid #dde3ee;
+}
+
+.field-name {
+  color: rgba(28, 35, 51, 0.8);
 }
 
 .date-field {
@@ -18,17 +27,32 @@
 }
 
 .field-value {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
   color: #1c2333;
+}
+
+/* Stands in for the design's 18px mist chevron_right. */
+.chevron {
+  font-size: 36rpx;
+  line-height: 1;
+  color: #6b7385;
 }
 
 .field-label {
   margin-bottom: 20rpx;
 }
 
+.slot-field {
+  padding: 32rpx 0;
+}
+
 .segments {
   display: flex;
-  padding: 6rpx;
-  background: #eef1f6;
+  gap: 8rpx;
+  padding: 8rpx;
+  background: #f4f6fa;
   border-radius: 16rpx;
 }
 
@@ -44,7 +68,7 @@
 .segment-active {
   background: #2b4c9b;
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .reset-row {
@@ -58,6 +82,35 @@
   font-size: 24rpx;
 }
 
+/* Already on the default: still visible, but nothing to undo. */
+.reset-link-idle {
+  color: #8b94a8;
+}
+
 .submit {
   margin-top: 64rpx;
+}
+
+.rule-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+  margin: 48rpx 56rpx 0;
+  color: #6b7385;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.rule-icon {
+  flex-shrink: 0;
+  width: 32rpx;
+  height: 32rpx;
+  margin-top: 4rpx;
+  border-radius: 50%;
+  background: rgba(43, 76, 155, 0.1);
+  color: #2b4c9b;
+  font-size: 20rpx;
+  font-weight: 700;
+  line-height: 32rpx;
+  text-align: center;
 }

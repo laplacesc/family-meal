@@ -6,14 +6,14 @@
   </view>
   <view wx:else class="card form-card">
     <view class="title form-title">{{opening ? '开放点单' : '发起餐次'}}</view>
-    <view class="muted">{{householdName}} · {{opening ? '你将负责这顿饭' : '发起后，家人就可以点菜'}}</view>
+    <view class="muted form-sub">{{householdName}} · {{opening ? '你将负责这顿饭' : '发起后，家人就可以点菜'}}</view>
 
     <picker class="field date-field" mode="date" value="{{date}}" start="{{minDate}}" disabled="{{busy}}" bindchange="setDate">
-      <view class="row"><text>日期</text><text class="field-value">{{date}} ›</text></view>
+      <view class="row"><text class="field-name">日期</text><view class="field-value">{{date}}<text class="chevron" aria-hidden="true">›</text></view></view>
     </picker>
 
-    <view class="field">
-      <view class="field-label">时段</view>
+    <view class="field slot-field">
+      <view class="field-name field-label">时段</view>
       <view class="segments">
         <view
           wx:for="{{slots}}"
@@ -26,13 +26,18 @@
     </view>
 
     <picker class="field" mode="time" value="{{time || defaultTime}}" disabled="{{busy}}" bindchange="setTime">
-      <view class="row"><text>预计开饭</text><text class="field-value">{{time || defaultTime}}{{time ? '' : '（默认）'}} ›</text></view>
+      <view class="row"><text class="field-name">预计开饭</text><view class="field-value">{{time || defaultTime}}{{time ? '' : '（默认）'}}<text class="chevron" aria-hidden="true">›</text></view></view>
     </picker>
-    <view wx:if="{{time}}" class="reset-row">
-      <text class="reset-link" bindtap="useDefaultTime">使用默认时间</text>
+    <!-- Always offered, as in the design; muted while the default is already in use. -->
+    <view class="reset-row">
+      <text class="reset-link {{time ? '' : 'reset-link-idle'}}" aria-role="button" aria-disabled="{{!time}}" bindtap="useDefaultTime">使用默认时间</text>
     </view>
 
     <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>
     <button class="primary submit" disabled="{{busy}}" loading="{{busy}}" bindtap="submit">{{opening ? '开放点单' : '发起餐次'}}</button>
+  </view>
+  <view wx:if="{{ready}}" class="rule-note">
+    <text class="rule-icon" aria-hidden="true">i</text>
+    <text>同一时段只有一顿饭；没人认领掌勺的话，到点会自动过期。</text>
   </view>
 </view>

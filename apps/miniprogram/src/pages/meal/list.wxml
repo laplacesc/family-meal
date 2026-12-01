@@ -7,8 +7,16 @@
   </view>
   <block wx:else>
     <view class="card">
-      <view class="title">{{householdName}}的饭桌</view>
-      <view class="muted">约好哪天吃、几点开饭，再一起点菜。</view>
+      <view class="head">
+        <!-- The household has no photo of its own, so its bowl holds a table. -->
+        <view class="bowl head-bowl" aria-hidden="true">
+          <view class="bowl-empty head-bowl-inner"><image class="head-icon" src="/pages/meal/table.svg" mode="aspectFit" /></view>
+        </view>
+        <view class="head-text">
+          <view class="title head-title">{{householdName}}的饭桌</view>
+          <view class="muted head-copy">约好哪天吃、几点开饭，再一起点菜。</view>
+        </view>
+      </view>
       <view class="pair">
         <navigator url="/pages/meal/form" class="primary" hover-class="none">发起餐次</navigator>
         <navigator wx:if="{{isCook}}" url="/pages/meal/form?mode=open" class="secondary" hover-class="none">开放点单</navigator>
@@ -24,27 +32,27 @@
       </view>
       <view class="meal-body">
         <view class="meal-slot">{{item.slotLabel}}</view>
-        <view class="muted">预计 {{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
+        <view class="muted meal-meta"><image class="clock" src="/pages/meal/clock.svg" mode="aspectFit" aria-hidden="true" />预计 {{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
       </view>
       <text class="pill pill-{{item.status}}">{{item.statusLabel}}</text>
     </navigator>
 
     <view class="group-name group-past">历史餐次</view>
     <view wx:if="{{!history.length}}" class="card muted">还没有历史餐次。</view>
-    <navigator wx:for="{{history}}" wx:key="id" class="meal meal-past" hover-class="meal-pressed" url="/pages/meal/detail?id={{item.id}}&householdId={{householdId}}">
+    <navigator wx:for="{{history}}" wx:key="id" class="meal meal-past {{item.status === 'served' ? '' : 'meal-void'}}" hover-class="meal-pressed" url="/pages/meal/detail?id={{item.id}}&householdId={{householdId}}">
       <view class="date-block">
         <text class="date-day">{{item.dayLabel}}</text>
         <text class="date-sub">{{item.monthLabel}} {{item.weekdayLabel}}</text>
       </view>
       <view class="meal-body">
         <view class="meal-slot">{{item.slotLabel}}</view>
-        <view wx:if="{{item.status === 'served'}}" class="muted">原定 {{item.timeLabel}} · {{item.cookLabel}}</view>
+        <view wx:if="{{item.status === 'served'}}" class="muted">{{item.timeLabel}} 开饭 · {{item.cookLabel}}</view>
         <view wx:else class="muted">未成餐</view>
       </view>
       <text class="pill pill-{{item.status}}">{{item.statusLabel}}</text>
     </navigator>
     <view wx:if="{{loadingMore}}" class="muted more">正在读取更多…</view>
     <view wx:elif="{{moreError}}" class="error more" role="alert" bindtap="loadMore">{{moreError}}（点此重试）</view>
-    <view wx:elif="{{nextCursor}}" class="muted more" bindtap="loadMore">上拉或点此加载更多</view>
+    <view wx:elif="{{nextCursor}}" class="muted more" bindtap="loadMore">上拉或点此加载更多<text class="more-chevron" aria-hidden="true">›</text></view>
   </block>
 </view>

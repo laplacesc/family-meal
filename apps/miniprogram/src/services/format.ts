@@ -1,7 +1,3 @@
-import type { MealSlot } from '@family-meal/shared';
-
-export const SLOT_LABELS: Record<MealSlot, string> = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' };
-
 /** Format a calendar date without converting it to an instant. */
 export function formatDate(date: string): string {
   const [, month, day] = date.split('-').map(Number);

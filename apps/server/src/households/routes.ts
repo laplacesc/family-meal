@@ -14,7 +14,7 @@ import type {
   LoginResponse,
   UserProfile,
 } from '@family-meal/shared';
-import { and, asc, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
@@ -65,7 +65,11 @@ const summaryColumns = {
   timezone: households.timezone,
   isCook: memberships.isCook,
   isOwner: memberships.isOwner,
+  createdAt: households.createdAt,
 };
+
+type SummaryRow = Omit<HouseholdSummary, 'createdAt'> & { createdAt: Date };
+const toSummary = ({ createdAt, ...row }: SummaryRow): HouseholdSummary => ({ ...row, createdAt: createdAt.toISOString() });
 
 const avatarColumns = { ownerId: images.ownerId, objectKey: images.objectKey, checkStatus: images.checkStatus };
 
@@ -159,7 +163,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
   });
 
   app.get('/households', { preHandler: access.requireUser }, async request => {
-    const rows: HouseholdSummary[] = await db
+    const rows = await db
       .select(summaryColumns)
       .from(memberships)
       .innerJoin(households, eq(households.id, memberships.householdId))
@@ -169,7 +173,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
         isNull(households.closedAt),
       ))
       .orderBy(asc(memberships.joinedAt), asc(households.id));
-    return { households: rows };
+    return { households: rows.map(toSummary) };
   });
 
   app.post('/households', { preHandler: access.requireUser }, async (request, reply) => {
@@ -184,7 +188,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
         isOwner: true,
         joinedAt: at,
       });
-      return { id: household!.id, name, timezone: household!.timezone, isCook: false, isOwner: true };
+      return toSummary({ id: household!.id, name, timezone: household!.timezone, isCook: false, isOwner: true, createdAt: household!.createdAt });
     });
     return reply.code(201).send(created);
   });
@@ -268,8 +272,12 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
       .where(and(eq(memberships.householdId, invite.householdId), eq(memberships.userId, request.user.id)));
     if (membership?.leftAt && predatesRemoval(invite.createdAt, membership.removedAt)) throw inviteGone();
     const member = membership && membership.leftAt === null ? membership : undefined;
+    const [members] = await db
+      .select({ value: count() })
+      .from(memberships)
+      .where(and(eq(memberships.householdId, invite.householdId), isNull(memberships.leftAt)));
     return {
-      household: { id: invite.householdId, name: invite.householdName },
+      household: { id: invite.householdId, name: invite.householdName, memberCount: members!.value },
       inviter: { id: invite.inviterId, nickname: invite.inviterNickname, avatarUrl: avatarUrl(invite.inviterAvatar, request.user.id) },
       isMember: member !== undefined,
     };
@@ -308,7 +316,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
         .from(memberships)
         .innerJoin(households, eq(households.id, memberships.householdId))
         .where(activeMember(household.id, userId));
-      return summary!;
+      return toSummary(summary!);
     });
   });
 

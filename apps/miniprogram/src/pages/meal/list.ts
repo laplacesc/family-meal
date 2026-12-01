@@ -3,8 +3,7 @@ import type { AppGlobal } from '../../app';
 import type { ListSnapshot } from '../../services/changes';
 import { errorMessage } from '../../services/format';
 import { presentMeal } from './shared';
-
-type Card = ReturnType<typeof presentMeal>;
+import type { MealCard as Card } from './shared';
 
 const isUpcoming = (status: Card['status']) => status === 'pending_claim' || status === 'open' || status === 'locked';
 

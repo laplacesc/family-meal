@@ -43,7 +43,10 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
       <view class="card household">
         <picker mode="selector" range="{{householdNames}}" value="{{householdIndex}}" disabled="{{busy || households.length < 2}}" bindchange="switchHousehold">
           <view class="household-head">
-            <text class="household-name">{{current.name}}</text>
+            <view class="household-title">
+              <text class="household-name">{{current.name}}</text>
+              <text wx:if="{{householdDays > 0}}" class="household-days">第 {{householdDays}} 天</text>
+            </view>
             <text wx:if="{{households.length > 1}}" class="switch-link">切换家庭 ›</text>
           </view>
         </picker>
@@ -177,7 +180,7 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
         </view>
       </view>
       <view class="profile-save">
-        <button class="secondary mini" size="mini" disabled="{{savingProfile || !nicknameDraft}}" loading="{{savingProfile}}" bindtap="saveProfileButton">保存昵称</button>
+        <button class="secondary mini save-nick" size="mini" disabled="{{savingProfile || !nicknameDraft}}" loading="{{savingProfile}}" bindtap="saveProfileButton">保存昵称</button>
       </view>
     </view>
 

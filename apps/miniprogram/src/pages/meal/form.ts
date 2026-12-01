@@ -1,7 +1,7 @@
-import { MEAL_DEFAULT_TIMES, MEAL_SLOTS } from '@family-meal/shared/constants';
+import { MEAL_DEFAULT_TIMES, MEAL_SLOT_LABELS, MEAL_SLOTS } from '@family-meal/shared/constants';
 import type { MealSlot, MealView } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
-import { SLOT_LABELS, errorMessage } from '../../services/format';
+import { errorMessage } from '../../services/format';
 import { today } from './shared';
 import { cookTemplates, loadTemplates, memberTemplates, promptSubscriptions } from './subscriptions';
 import type { Templates } from './subscriptions';
@@ -19,7 +19,7 @@ Page({
     minDate: '',
     slot: 'dinner' as MealSlot,
     slotIndex: 2,
-    slots: MEAL_SLOTS.map(slot => SLOT_LABELS[slot]),
+    slots: MEAL_SLOTS.map(slot => MEAL_SLOT_LABELS[slot]),
     time: '',
     defaultTime: MEAL_DEFAULT_TIMES.dinner,
     templates: {} as Templates,

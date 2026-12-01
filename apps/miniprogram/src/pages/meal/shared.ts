@@ -1,5 +1,5 @@
 import type { MealStatus, MealView, OrderItemStatus } from '@family-meal/shared';
-import { SLOT_LABELS } from '../../services/format';
+import { MEAL_SLOT_LABELS } from '@family-meal/shared/constants';
 import { wallClock } from '../../services/wall-clock';
 
 const statusLabels: Record<MealStatus, string> = {
@@ -26,14 +26,25 @@ const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '�
 function dateParts(date: string) {
   const [year, month, day] = date.split('-').map(Number);
   if (!year || !month || !day) return { day: date, month: '', weekday: '' };
-  return { day: String(day), month: `${month}月`, weekday: WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] };
+  return { day: String(day), month: `${month}月`, weekday: WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? '' };
 }
 
-export function presentMeal(meal: MealView, timezone: string) {
+/** A meal with the labels the meal pages render. */
+export interface MealCard extends MealView {
+  slotLabel: string;
+  statusLabel: string;
+  timeLabel: string;
+  cookLabel: string;
+  dayLabel: string;
+  monthLabel: string;
+  weekdayLabel: string;
+}
+
+export function presentMeal<T extends MealView>(meal: T, timezone: string): T & MealCard {
   const parts = dateParts(meal.date);
   return {
     ...meal,
-    slotLabel: SLOT_LABELS[meal.slot],
+    slotLabel: MEAL_SLOT_LABELS[meal.slot],
     statusLabel: statusLabels[meal.status],
     timeLabel: mealTime(meal.expectedAt, timezone),
     cookLabel: meal.cookId ? `${meal.cookNickname ?? '家庭成员'}掌勺` : '厨师未定',

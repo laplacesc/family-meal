@@ -7,29 +7,20 @@
   </view>
   <block wx:elif="{{meal}}">
     <view class="card meal-head">
-      <view class="date-block">
-        <text class="date-day">{{meal.dayLabel}}</text>
-        <text class="date-sub">{{meal.monthLabel}} {{meal.weekdayLabel}}</text>
+      <view class="row">
+        <text class="meal-title">{{meal.monthLabel}}{{meal.dayLabel}}日 {{meal.slotLabel}}</text>
+        <text class="pill pill-{{meal.status}}">{{meal.statusLabel}}</text>
       </view>
-      <view class="meal-body">
-        <view class="row">
-          <text class="meal-slot">{{meal.slotLabel}}</text>
-          <text class="pill pill-{{meal.status}}">{{meal.statusLabel}}</text>
-        </view>
-        <view wx:if="{{meal.status === 'served'}}" class="muted">原定 {{meal.timeLabel}} · {{meal.cookLabel}}</view>
-        <view wx:elif="{{meal.status === 'cancelled' || meal.status === 'expired'}}" class="muted">未成餐</view>
-        <view wx:else class="muted">预计 {{meal.timeLabel}} 开饭 · {{meal.cookLabel}}</view>
-        <view class="muted">{{householdName}}</view>
-      </view>
+      <view wx:if="{{meal.status === 'served'}}" class="muted">{{meal.timeLabel}} 开饭 · {{meal.cookLabel}}</view>
+      <view wx:elif="{{meal.status === 'cancelled' || meal.status === 'expired'}}" class="muted">未成餐</view>
+      <view wx:else class="muted">预计 {{meal.timeLabel}} 开饭 · {{meal.cookLabel}}</view>
     </view>
     <view wx:if="{{meal.cancelReason}}" class="card error-sheet">{{meal.cancelReason}}</view>
 
     <view wx:if="{{canOrder}}" class="card">
       <view class="title">点单</view>
-      <view class="muted">选一道菜，可以补充备注。</view>
-      <button class="primary" disabled="{{busy || !dishes.length}}" loading="{{busy}}" bindtap="addItem">
-        {{dishes.length ? '我要点菜' : '暂无可点菜品'}}
-      </button>
+      <view class="muted">一次选好几道菜，再按需加备注。</view>
+      <button class="primary" disabled="{{busy}}" bindtap="addItem">我要点菜</button>
     </view>
 
     <view class="card">
@@ -93,7 +84,7 @@
         </view>
       </view>
       <button wx:if="{{canManage}}" class="danger" disabled="{{busy}}" data-action="withdraw" bindtap="mealAction">撤回整餐</button>
-      <button wx:if="{{canCancel}}" class="danger" disabled="{{busy}}" data-action="cancel" bindtap="mealAction">取消这顿饭</button>
+      <button wx:if="{{canCancel}}" class="cancel-link" disabled="{{busy}}" data-action="cancel" bindtap="mealAction">取消这顿饭</button>
     </view>
 
     <view wx:if="{{error}}" class="card"><view class="error" role="alert">{{error}}</view></view>

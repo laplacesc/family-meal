@@ -5,7 +5,7 @@ import { HOUSEHOLD_CACHE_TTL_MS, HouseholdCache } from '../src/services/househol
 import { SessionStore } from '../src/services/session';
 import { MemoryStorage } from './helpers/fake-wx';
 
-const home: HouseholdSummary = { id: 'h1', name: '周家', timezone: 'Asia/Shanghai', isCook: false, isOwner: true };
+const home: HouseholdSummary = { id: 'h1', name: '周家', timezone: 'Asia/Shanghai', isCook: false, isOwner: true, createdAt: '2026-03-01T00:00:00.000Z' };
 
 function setup(answers: Array<() => Promise<unknown>>, now: () => number = () => 0) {
   const calls: ApiRequest[] = [];

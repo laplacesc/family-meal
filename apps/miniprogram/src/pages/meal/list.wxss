@@ -1,3 +1,41 @@
+/* Top sheet: the household's bowl beside its name (design: 44px bowl, 2px cobalt ring). */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.head-bowl {
+  width: 88rpx;
+  height: 88rpx;
+  border-width: 4rpx;
+}
+
+.head-bowl-inner {
+  background: #f4f6fa;
+}
+
+.head-icon {
+  width: 44rpx;
+  height: 44rpx;
+}
+
+.head-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.head-title {
+  font-size: 36rpx;
+  line-height: 1.25;
+  margin-bottom: 0;
+}
+
+.head-copy {
+  margin-top: 8rpx;
+}
+
 .pair {
   display: flex;
   gap: 16rpx;
@@ -14,44 +52,47 @@
   align-items: center;
   gap: 12rpx;
   margin: 40rpx 40rpx 4rpx;
-  font-size: 30rpx;
+  font-size: 26rpx;
   font-weight: 600;
+  letter-spacing: 1rpx;
   color: #2b4c9b;
 }
 
 .group-name::before {
   content: '';
-  width: 8rpx;
+  width: 12rpx;
   height: 28rpx;
-  border-radius: 6rpx;
+  border-radius: 999rpx;
   background: #2b4c9b;
 }
 
 .group-past {
-  color: #4a5266;
+  color: #6b7385;
 }
 
 .group-past::before {
-  background: #8b94a8;
+  background: rgba(107, 115, 133, 0.5);
 }
 
 .meal {
   display: flex;
   align-items: center;
-  gap: 24rpx;
-  margin: 16rpx 32rpx 0;
-  padding: 24rpx 28rpx;
+  gap: 28rpx;
+  margin: 20rpx 32rpx 0;
+  padding: 28rpx;
   background: #ffffff;
   border: 1rpx solid #dde3ee;
   border-radius: 24rpx;
 }
 
 .meal-pressed {
-  background: #eef1f6;
+  background: #fafcff;
 }
 
+/* 96rpx including the padding and divider, as the design's border-box w-12. */
 .date-block {
-  width: 104rpx;
+  width: 96rpx;
+  box-sizing: border-box;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -63,12 +104,12 @@
 .date-day {
   font-size: 48rpx;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
   color: #2b4c9b;
 }
 
 .date-sub {
-  margin-top: 4rpx;
+  margin-top: 8rpx;
   font-size: 20rpx;
   color: #6b7385;
   white-space: nowrap;
@@ -82,22 +123,82 @@
 .meal-slot {
   font-size: 32rpx;
   font-weight: 600;
-  margin-bottom: 4rpx;
+  line-height: 1.25;
 }
 
+.meal-body .muted {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+}
+
+.meal-meta {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.clock {
+  flex-shrink: 0;
+  width: 26rpx;
+  height: 26rpx;
+}
+
+/* History steps back: faded cards, smaller grey dates, lighter slot names; a press brings one forward. */
 .meal-past {
-  background: #fafbfd;
+  opacity: 0.85;
+}
+
+.meal-past.meal-void {
+  opacity: 0.7;
+}
+
+.meal-past.meal-pressed {
+  background: #ffffff;
+  opacity: 1;
 }
 
 .meal-past .date-day {
-  color: #8b94a8;
+  font-size: 40rpx;
+  color: #6b7385;
+}
+
+.meal-past .date-sub {
+  color: rgba(107, 115, 133, 0.8);
 }
 
 .meal-past .meal-slot {
-  color: #4a5266;
+  font-size: 30rpx;
+  font-weight: 500;
+  color: rgba(28, 35, 51, 0.8);
+}
+
+.meal-past .muted {
+  margin-top: 8rpx;
+}
+
+.meal-void .date-day,
+.meal-void .date-sub,
+.meal-void .muted {
+  color: rgba(107, 115, 133, 0.7);
+}
+
+.meal-void .meal-slot {
+  color: #6b7385;
 }
 
 .more {
-  padding: 32rpx 40rpx 0;
+  padding: 40rpx 40rpx 0;
   text-align: center;
+}
+
+.muted.more {
+  font-size: 24rpx;
+  color: rgba(107, 115, 133, 0.7);
+}
+
+/* '›' turned down, standing in for the design's expand_more. */
+.more-chevron {
+  display: inline-block;
+  margin-left: 8rpx;
+  transform: rotate(90deg);
 }

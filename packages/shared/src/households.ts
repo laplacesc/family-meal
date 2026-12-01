@@ -33,6 +33,8 @@ export interface HouseholdSummary {
   timezone: string;
   isCook: boolean;
   isOwner: boolean;
+  /** ISO 8601; the home page counts days together from it. */
+  createdAt: string;
 }
 
 export interface HouseholdMember {
@@ -55,7 +57,7 @@ export interface InviteCreated {
 
 /** GET /invites/:token → 200; unknown, expired and closed-household invites are 404. */
 export interface InvitePreview {
-  household: { id: string; name: string };
+  household: { id: string; name: string; memberCount: number };
   inviter: UserProfile;
   isMember: boolean;
 }

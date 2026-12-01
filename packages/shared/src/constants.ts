@@ -2,8 +2,8 @@
 // zod (and of imports that pull it in): any page importing it would otherwise ship the whole validator.
 export const MEAL_SLOTS = ['breakfast', 'lunch', 'dinner'] as const;
 export type MealSlot = (typeof MEAL_SLOTS)[number];
-/** Display label for subscription-message payloads and any server-side rendering. */
-export const MEAL_SLOT_LABELS: Record<MealSlot, string> = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' };
+/** The one source of slot labels: mini-program pages and subscription-message payloads both use it. */
+export const MEAL_SLOT_LABELS: Record<MealSlot, string> = { breakfast: '早饭', lunch: '午饭', dinner: '晚饭' };
 
 export const MEAL_DEFAULT_TIMES: Record<MealSlot, string> = {
   breakfast: '07:30',

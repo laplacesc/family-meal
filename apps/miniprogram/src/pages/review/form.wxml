@@ -15,7 +15,7 @@
       <view class="muted dish-meta">{{mealDate}} {{slotLabel}}</view>
     </view>
 
-    <view class="card">
+    <view class="card rate-card">
       <view class="title rate-title">{{editing ? '修改评分' : '评分'}}</view>
       <view class="rating-row">
         <view class="star-row">
@@ -32,8 +32,8 @@
         <text class="rating-word">{{ratingLabels[ratingIndex]}}</text>
       </view>
 
-      <view class="review-box">
-        <textarea class="review-text" value="{{text}}" maxlength="500" placeholder="这道菜怎么样？（可选）" placeholder-class="review-placeholder" disabled="{{busy}}" bindinput="setText" />
+      <view class="review-box {{focused ? 'review-box-focus' : ''}}">
+        <textarea class="review-text" value="{{text}}" maxlength="500" placeholder="这道菜怎么样？（可选）" placeholder-class="review-placeholder" disabled="{{busy}}" bindinput="setText" bindfocus="setFocused" bindblur="setFocused" />
         <view class="muted count">{{text.length}}/500</view>
       </view>
       <view wx:if="{{error}}" class="error" role="alert">{{error}}</view>

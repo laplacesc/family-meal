@@ -17,6 +17,7 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
         <view class="plate-rim">
           <image class="plate-cloud" src="/pages/household/plate-cloud.svg" mode="aspectFit" aria-hidden="true" />
           <view class="household-name">{{preview.household.name}}</view>
+          <view class="member-count">{{preview.household.memberCount}} 位家人</view>
         </view>
       </view>
 

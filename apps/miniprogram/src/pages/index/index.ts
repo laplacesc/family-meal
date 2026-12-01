@@ -8,7 +8,7 @@ import type {
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
 import { uploadImage } from '../dish/upload';
-import { presentHome, type HomeSummary } from './summary';
+import { daysTogether, presentHome, type HomeSummary } from './summary';
 
 const app = () => getApp<AppGlobal>();
 
@@ -44,6 +44,8 @@ interface PageData {
   householdName: string;
   households: HouseholdSummary[];
   current: HouseholdSummary | null;
+  /** 「第 N 天」 beside the household name. */
+  householdDays: number;
   householdIndex: number;
   householdNames: string[];
   members: HouseholdMember[];
@@ -76,6 +78,7 @@ Page({
     householdName: '',
     households: [],
     current: null,
+    householdDays: 0,
     householdIndex: 0,
     householdNames: [],
     members: [],
@@ -167,6 +170,7 @@ Page({
       householdNames: households.map((h) => h.name),
       householdIndex: current ? households.findIndex((h) => h.id === current.id) : 0,
       current,
+      householdDays: current ? daysTogether(current.createdAt, current.timezone) : 0,
     });
     // The summary is extra; it starts with the members but never holds the full-screen load.
     void this.loadSummary(current);
@@ -300,7 +304,7 @@ Page({
     this.setData({ busy: 'switch', error: '' });
     try {
       app().session.setHouseholdId(target.id);
-      this.setData({ current: target, householdIndex: index, inviteToken: '' });
+      this.setData({ current: target, householdDays: daysTogether(target.createdAt, target.timezone), householdIndex: index, inviteToken: '' });
       void this.loadSummary(target);
       await this.loadMembers(target.id);
     } catch (error) {

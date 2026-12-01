@@ -12,7 +12,8 @@
 <p class="text-xs text-mist mt-1 font-normal">11月30日 晚饭</p>
 </div>
 <section class="bg-glaze rounded-xl border border-mist-hairline mx-4 mt-5 p-5">
-<h3 class="text-sm font-semibold text-ink mb-3">评分</h3>
+<!-- 编辑态：已评价过的菜显示「修改评分 / 保存修改」并出现删除入口；首次评价为「评分 / 提交评价」且无删除 -->
+<h3 class="text-sm font-semibold text-ink mb-3">修改评分</h3>
 <div class="flex items-center mb-4">
 <div class="flex items-center gap-1.5" id="star-group">
 <button aria-label="1星" class="star-btn w-8 h-8 flex items-center justify-center focus:outline-none" data-val="1" type="button">
@@ -42,7 +43,7 @@
 </section>
 <div class="mx-4 mt-6 flex flex-col gap-3">
 <button class="w-full h-12 bg-cobalt text-on-cobalt rounded-xl font-medium text-base flex items-center justify-center active:opacity-80 transition-opacity" id="submit-btn" type="button">
-      提交评价
+      保存修改
     </button>
 <button class="w-full py-2 text-chili text-sm font-normal text-center active:opacity-60 transition-opacity" id="delete-btn" type="button">
       删除评价
@@ -104,7 +105,7 @@
       submitBtn.addEventListener('click', () => {
         submitBtn.textContent = '已保存';
         setTimeout(() => {
-          submitBtn.textContent = '提交评价';
+          submitBtn.textContent = '保存修改';
         }, 1200);
       });
     }

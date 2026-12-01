@@ -96,7 +96,7 @@
       <!-- Ordering sheet: 点单卡片 -->
       <section class="sheet-card p-4">
         <h3 class="text-[16px] font-bold text-[#1A1F2C] mb-1.5">点单</h3>
-        <p class="text-[13px] text-[#55637D] mb-3 leading-snug">选一道菜，可以补充备注。</p>
+        <p class="text-[13px] text-[#55637D] mb-3 leading-snug">一次选好几道菜，再按需加备注。</p>
         <button class="w-full cobalt-btn-primary py-2.5 text-[15px] font-medium transition-opacity active:opacity-90">
           我要点菜
         </button>
@@ -225,14 +225,10 @@
       <section class="sheet-card p-4 space-y-2.5">
         <h3 class="text-[16px] font-bold text-[#1A1F2C] mb-1">管理</h3>
         
-        <div class="grid grid-cols-2 gap-2.5">
-          <button class="cobalt-btn-primary py-2.5 text-[14px] font-medium">
-            截单
-          </button>
-          <button class="cobalt-btn-primary py-2.5 text-[14px] font-medium">
-            开饭
-          </button>
-        </div>
+        <!-- 截单（点单中）与开饭（已截单）按状态只出现一个 -->
+        <button class="w-full cobalt-btn-primary py-2.5 text-[14px] font-medium">
+          截单
+        </button>
 
         <button class="w-full py-2.5 text-[14px] font-medium text-[#2B4C9B] border border-[#2B4C9B] bg-white rounded-lg">
           修改开饭时间

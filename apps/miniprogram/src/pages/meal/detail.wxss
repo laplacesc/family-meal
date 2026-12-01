@@ -1,41 +1,10 @@
-.meal-head {
-  display: flex;
-  align-items: center;
-  gap: 28rpx;
-}
-
-.date-block {
-  width: 112rpx;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-right: 28rpx;
-  border-right: 1rpx solid #dde3ee;
-}
-
-.date-day {
-  font-size: 60rpx;
-  font-weight: 700;
-  line-height: 1.1;
-  color: #2b4c9b;
-}
-
-.date-sub {
-  margin-top: 4rpx;
-  font-size: 20rpx;
-  color: #6b7385;
-  white-space: nowrap;
-}
-
-.meal-body {
-  flex: 1;
-  min-width: 0;
-}
-
-.meal-slot {
+.meal-title {
   font-size: 40rpx;
   font-weight: 700;
+}
+
+.meal-head .muted {
+  margin-top: 8rpx;
 }
 
 .error-sheet {
@@ -102,7 +71,9 @@
 
 .item-actions {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  align-self: center;
   flex-shrink: 0;
   gap: 12rpx;
 }
@@ -185,4 +156,19 @@ button.secondary.reject[disabled] {
 .pair button {
   flex: 1;
   height: 88rpx;
+}
+
+/* Design: a centred text link, not a full-width danger button. */
+button.cancel-link {
+  margin-top: 16rpx;
+  padding: 16rpx 0;
+  background: transparent;
+  color: #c53030;
+  font-size: 26rpx;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+button.cancel-link::after {
+  border: none;
 }

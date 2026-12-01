@@ -117,7 +117,7 @@ notification_outbox(id, user_id, template_type, payload JSONB, page_path, status
 ### D6. 时间与时段
 
 - 所有家庭固定时区 `Asia/Shanghai`；`date` 是该时区的日历日，`expected_at` 存 `timestamptz`。
-- 默认开饭时间：早餐 07:30、午餐 12:00、晚餐 18:30（`packages/shared` 常量）。
+- 时段文案统一为早饭、午饭、晚饭；默认开饭时间：早饭 07:30、午饭 12:00、晚饭 18:30。文案与默认值都是 `packages/shared` 常量（`MEAL_SLOT_LABELS`），小程序与服务端不再各自定义。
 - 服务端统一校验 `expected_at` 落在 `date` 当天且晚于当前时间。
 
 ### D7. 后台任务：进程内调度器 + 咨询锁
@@ -174,6 +174,24 @@ sequenceDiagram
 - 服务端集成测试：Vitest + 真实 PostgreSQL（`docker compose` 提供；部分唯一索引与并发认领必须在真库上验证），每个测试文件独立 schema。
 - 微信接口（`code2Session`、内容安全、订阅消息）与对象存储都有假实现，测试中注入。
 - 小程序端：`packages/shared` 与页面逻辑中的纯函数用 Vitest 测；页面交互在开发者工具中按 tasks 列出的路径手工验证。
+
+### D13. 界面基准：Stitch 设计稿
+
+- `docs/design/stitch/<screen>.html` 与同名 `.png` 是小程序界面的视觉基准。页面对照：`home`→`index/index`，`invite`→`household/invite`，`dish_list`/`dish_detail`/`dish_edit`→`dish/*`，`meals`→`meal/list`，`meal_form`→`meal/form`，`meal_detail`→`meal/detail`，`order_pick`/`order_notes`→`meal/order` 的两步，`review`→`review/form`。
+- 尺寸换算 1px = 2rpx。设计稿中的示例数据（人名、天数、菜名）不是需求。
+- 冲突时按下面的规则裁决：行为和文案以 spec 与代码为准，设计稿随之更新；尺寸、颜色、间距、布局等纯视觉以设计稿为准，代码随之修改。
+- 以代码为准、需要补进设计稿的内容：
+  - 快捷备注（少辣、不要香菜、少油、多放葱）。
+  - 首页的加入其他家、邀请预览、我负责的餐次、我的被拒单。
+  - 评价表单的编辑态文案。
+  - 餐次详情中截单与开饭按状态只出现一个：开放点单时显示截单，已锁定时显示开饭。
+  - 点单卡片文案「一次选好几道菜，再按需加备注。」
+- 设计稿中不采纳的部分：
+  - 自绘导航栏：使用原生导航栏。
+  - 菜品描述 200 字上限：保持 `DISH_DESCRIPTION_MAX = 2000`。
+  - 步骤标题字段：步骤只有文字和可选图片。
+  - 发起餐次页的「自动同步至微信家庭群」：此功能不存在，改为说明真实规则（同一时段只有一顿饭，无人认领时到点过期）。
+- 为满足设计稿新增的接口字段：`InvitePreview.memberCount`（邀请预览中的成员人数），`HouseholdSummary.createdAt`（首页「第 N 天」）。
 
 ## Risks / Trade-offs
 
