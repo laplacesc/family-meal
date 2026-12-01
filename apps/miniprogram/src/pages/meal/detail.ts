@@ -2,6 +2,7 @@ import type { HouseholdSummary, MealDetail, OrderItemView, PrepList, UserProfile
 import type { AppGlobal } from '../../app';
 import type { ApiClient } from '../../services/api';
 import { errorMessage } from '../../services/format';
+import { showModal } from '../../services/modal';
 import { itemStatusLabels, presentMeal } from './shared';
 import type { MealCard } from './shared';
 import { cookTemplates, loadTemplates, promptSubscriptions } from './subscriptions';
@@ -11,34 +12,11 @@ type TimePickerAction = 'claim' | 'change';
 type PrepLineView = Omit<PrepList['lines'][number], 'orders'> & { orderSummary: string };
 type PrepView = { lines: PrepLineView[] };
 
-interface ModalResult {
-  confirmed: boolean;
-  value: string;
-}
-
 /** What the first load resolves once; later refreshes reuse it for the page's lifetime. */
 interface PageContext {
   household: HouseholdSummary;
   userId: string;
   templates: Templates;
-}
-
-/** Only pass the fields that are set: wx.showModal fails on an `undefined` field instead of ignoring it. */
-function showModal(title: string, options: { placeholder?: string; editable?: boolean; content?: string } = {}): Promise<ModalResult> {
-  return new Promise((resolve, reject) => {
-    wx.showModal({
-      title,
-      ...(options.editable ? { editable: true } : {}),
-      ...(options.placeholder ? { placeholderText: options.placeholder } : {}),
-      ...(options.content ? { content: options.content } : {}),
-      confirmText: '确定',
-      cancelText: '取消',
-      success(result) {
-        resolve({ confirmed: result.confirm, value: result.content ?? '' });
-      },
-      fail(error) { reject(new Error(error.errMsg)); },
-    });
-  });
 }
 
 function presentPrep(result: PrepList): PrepView {

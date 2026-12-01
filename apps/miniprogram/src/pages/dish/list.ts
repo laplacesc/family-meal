@@ -1,7 +1,8 @@
-import type { DishListResponse, DishStatus, DishSummary } from '@family-meal/shared';
+import type { DishCategoryListResponse, DishListResponse, DishStatus, DishSummary } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import type { ListSnapshot } from '../../services/changes';
 import { errorMessage } from '../../services/format';
+import { ALL_CATEGORIES, CATEGORY_GONE, categoryParam, categoryTabs, emptyListText, isGoneCategory } from './category';
 import {
   DISH_SORT_OPTIONS,
   DISH_STATUS_TEXT,
@@ -35,6 +36,10 @@ Page({
     dishes: [] as DishCard[],
     isCook: false,
     timezone: '',
+    /** Selected filter: ALL_CATEGORIES, a category id, or UNCATEGORIZED. */
+    category: ALL_CATEGORIES,
+    tabs: categoryTabs([]),
+    emptyText: '',
     nextCursor: null as string | null,
     loadingMore: false,
     moreError: '',
@@ -62,7 +67,7 @@ Page({
     void this.load();
   },
 
-  /** A repeat call for the same query joins the request in flight; a new search or sort starts its own. */
+  /** A repeat call for the same query joins the request in flight; a new search, sort or category starts its own. */
   load(): Promise<void> {
     const key = this.listPath();
     if (this.inflight?.key !== key) {
@@ -75,30 +80,44 @@ Page({
   },
 
   async fetchFirstPage(path: string) {
-    const snapshot = getApp<AppGlobal>().changes.snapshot('dishes');
+    const { api, changes, households } = getApp<AppGlobal>();
+    const snapshot = changes.snapshot('dishes');
     this.setData({ loading: !this.data.ready, error: '' });
     try {
-      const [household, page] = await Promise.all([
-        getApp<AppGlobal>().households.current(),
-        getApp<AppGlobal>().api.request<DishListResponse>({ path }),
+      const [household, { categories }, page] = await Promise.all([
+        households.current(),
+        api.request<DishCategoryListResponse>({ path: '/dish-categories' }),
+        api.request<DishListResponse>({ path }),
       ]);
-      if (this.listPath() !== path) return; // superseded by a newer search or sort
+      if (this.listPath() !== path) return; // superseded by a newer search, sort or category
       if (!household) throw new Error('请先从首页选择一个家庭');
+      const tabs = categoryTabs(categories);
+      const { category, query } = this.data;
+      // The dishes may have loaded just before the category was deleted.
+      if (!tabs.some(tab => tab.id === category)) {
+        this.categoryGone();
+        return;
+      }
       const dishes = this.toCards(page.dishes, household.timezone);
       this.loaded = snapshot;
       this.setData({
         ready: true,
         isCook: household.isCook,
         timezone: household.timezone,
+        tabs,
+        emptyText: emptyListText(query, category, tabs, '还没有菜品'),
         dishes,
         nextCursor: page.nextCursor,
         moreError: '',
       });
     } catch (error) {
-      if (this.listPath() === path) {
-        this.loaded = null;
-        this.setData({ ready: false, error: errorMessage(error) });
+      if (this.listPath() !== path) return;
+      if (isGoneCategory(this.data.category, error)) {
+        this.categoryGone();
+        return;
       }
+      this.loaded = null;
+      this.setData({ ready: false, error: errorMessage(error) });
     } finally {
       if (this.listPath() === path) this.setData({ loading: false });
     }
@@ -119,7 +138,9 @@ Page({
         nextCursor: page.nextCursor,
       });
     } catch (error) {
-      this.setData({ moreError: errorMessage(error) });
+      if (this.listPath() !== path) return;
+      if (isGoneCategory(this.data.category, error)) this.categoryGone();
+      else this.setData({ moreError: errorMessage(error) });
     } finally {
       this.setData({ loadingMore: false });
     }
@@ -130,7 +151,7 @@ Page({
     const params: string[] = [];
     if (query) params.push(`q=${encodeURIComponent(query)}`);
     params.push(`sort=${this.data.sort}`);
-    return `/dishes?${params.join('&')}`;
+    return `/dishes?${params.join('&')}${categoryParam(this.data.category)}`;
   },
 
   toCards(dishes: DishSummary[], timezone: string): DishCard[] {
@@ -180,5 +201,23 @@ Page({
 
   onCreate() {
     wx.navigateTo({ url: '/pages/dish/edit' });
+  },
+
+  onCategoryChange(event: TapEvent) {
+    const category = event.currentTarget.dataset.id;
+    if (category === undefined || category === this.data.category) return;
+    this.setData({ category });
+    void this.load();
+  },
+
+  onManageCategories() {
+    wx.navigateTo({ url: '/pages/dish/categories' });
+  },
+
+  /** The category being browsed was deleted by a cook: say so and show every dish. */
+  categoryGone() {
+    wx.showToast({ title: CATEGORY_GONE, icon: 'none' });
+    this.setData({ category: ALL_CATEGORIES });
+    void this.load();
   },
 });

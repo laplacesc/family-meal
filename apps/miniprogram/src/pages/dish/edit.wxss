@@ -415,3 +415,31 @@
 .submit {
   padding: 24rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
 }
+
+/* Category: one pick, or 不分类. */
+.category-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.category-option {
+  height: 64rpx;
+  line-height: 62rpx;
+  padding: 0 28rpx;
+  border: 1rpx solid #dde3ee;
+  border-radius: 999rpx;
+  background: #ffffff;
+  font-size: 24rpx;
+}
+
+.category-option-none {
+  color: #6b7385;
+}
+
+.category-option-on {
+  border-color: #2b4c9b;
+  background: #2b4c9b;
+  color: #ffffff;
+  font-weight: 500;
+}

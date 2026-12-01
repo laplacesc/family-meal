@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import {
+  DEFAULT_DISH_CATEGORIES,
   ERROR_CODES,
   createHouseholdBodySchema,
   loginBodySchema,
@@ -18,7 +19,7 @@ import { and, asc, count, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
-import { households, images, invites, memberships, sessions, users } from '../db/schema';
+import { dishCategories, households, images, invites, memberships, sessions, users } from '../db/schema';
 import { imageVisibleUrl } from '../dishes/images';
 import type { ImageRow } from '../dishes/images';
 import { AppError } from '../errors';
@@ -188,6 +189,9 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
         isOwner: true,
         joinedAt: at,
       });
+      await tx.insert(dishCategories).values(
+        DEFAULT_DISH_CATEGORIES.map((category, sortOrder) => ({ householdId: household!.id, name: category, sortOrder })),
+      );
       return toSummary({ id: household!.id, name, timezone: household!.timezone, isCook: false, isOwner: true, createdAt: household!.createdAt });
     });
     return reply.code(201).send(created);

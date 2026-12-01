@@ -1,0 +1,17 @@
+<!-- Category filter: 全部 → household categories → 未分类; `manage` shows the cook-only entry. -->
+<template name="category-tabs">
+  <view class="category-bar">
+    <scroll-view class="category-tabs" scroll-x enhanced show-scrollbar="{{false}}" role="tablist">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="id"
+        class="category-tab {{item.id === category ? 'category-tab-active' : ''}} {{item.muted ? 'category-tab-muted' : ''}}"
+        role="tab"
+        aria-selected="{{item.id === category}}"
+        data-id="{{item.id}}"
+        bindtap="onCategoryChange"
+      >{{item.name}}</view>
+    </scroll-view>
+    <view wx:if="{{manage}}" class="category-manage" aria-role="button" bindtap="onManageCategories">管理</view>
+  </view>
+</template>

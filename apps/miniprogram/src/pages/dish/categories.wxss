@@ -1,0 +1,146 @@
+.with-bar {
+  padding-bottom: calc(240rpx + env(safe-area-inset-bottom));
+}
+
+.intro {
+  margin: 24rpx 32rpx;
+  color: #6b7385;
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.category-list {
+  margin: 0 32rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+  overflow: hidden;
+}
+
+.category-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  height: 112rpx;
+  padding: 0 32rpx;
+}
+
+.category-row + .category-row {
+  border-top: 1rpx solid #dde3ee;
+}
+
+.category-main {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+  min-width: 0;
+}
+
+.category-name {
+  font-size: 30rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.category-count {
+  flex-shrink: 0;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.category-actions {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  flex-shrink: 0;
+}
+
+/* 56rpx tap target around a 32rpx line icon; colour lives in the SVG. */
+.icon-btn {
+  width: 56rpx;
+  height: 56rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-img {
+  width: 32rpx;
+  height: 32rpx;
+}
+
+.off {
+  opacity: 0.35;
+}
+
+.row-link {
+  padding: 8rpx;
+  color: #2b4c9b;
+  font-size: 26rpx;
+}
+
+.row-link-danger {
+  color: #b8432f;
+}
+
+.add-row {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  margin: 24rpx 32rpx 0;
+  height: 104rpx;
+  padding: 0 32rpx;
+  background: #ffffff;
+  border: 1rpx solid #dde3ee;
+  border-radius: 24rpx;
+}
+
+.add-input {
+  flex: 1;
+  min-width: 0;
+  font-size: 30rpx;
+}
+
+.add-link {
+  flex-shrink: 0;
+  padding: 8rpx;
+  color: #2b4c9b;
+  font-size: 30rpx;
+  font-weight: 500;
+}
+
+.add-link-off {
+  opacity: 0.45;
+}
+
+.hint {
+  margin: 16rpx 40rpx 0;
+  color: #6b7385;
+  font-size: 24rpx;
+}
+
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 20rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  background: rgba(244, 246, 250, 0.95);
+  border-top: 1rpx solid #dde3ee;
+}
+
+.sort-hint {
+  margin-bottom: 16rpx;
+  color: #6b7385;
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.bottom-bar .primary {
+  margin-top: 0;
+  height: 88rpx;
+  font-size: 30rpx;
+}

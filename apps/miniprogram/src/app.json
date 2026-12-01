@@ -5,6 +5,7 @@
     "pages/dish/list",
     "pages/dish/detail",
     "pages/dish/edit",
+    "pages/dish/categories",
     "pages/meal/list",
     "pages/meal/form",
     "pages/meal/detail",

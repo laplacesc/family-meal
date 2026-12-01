@@ -1,4 +1,4 @@
-import type { DishContent, DishDetail, DishImage, UploadStatus } from '@family-meal/shared';
+import type { DishCategoryListResponse, DishCategoryRef, DishContent, DishDetail, DishImage, UploadStatus } from '@family-meal/shared';
 import {
   DISH_DESCRIPTION_MAX,
   DISH_INGREDIENTS_MAX,
@@ -8,6 +8,8 @@ import {
 } from '@family-meal/shared/constants';
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
+import { showModal } from '../../services/modal';
+import { apiStatus } from './category';
 import { chooseImages, uploadImage, watchImageCheck } from './upload';
 
 type ImageState = 'uploading' | 'checking' | 'pass' | 'blocked';
@@ -43,6 +45,13 @@ function key(): string {
   return `k${seq}`;
 }
 
+const NO_CATEGORY = '';
+
+/** 不分类 first, then the household's categories in their saved order. */
+function categoryOptions(categories: readonly DishCategoryRef[]): DishCategoryRef[] {
+  return [{ id: NO_CATEGORY, name: '不分类' }, ...categories.map(({ id, name }) => ({ id, name }))];
+}
+
 Page({
   /** Stops for the verdict polls in flight, keyed by gallery image key or step row key. */
   checks: new Map<string, () => void>(),
@@ -58,6 +67,9 @@ Page({
     saving: false,
     name: '',
     description: '',
+    /** Picked category id; NO_CATEGORY for 不分类. */
+    categoryId: NO_CATEGORY,
+    categoryOptions: categoryOptions([]),
     nameMax: DISH_NAME_MAX,
     descriptionMax: DISH_DESCRIPTION_MAX,
     gallery: [] as DraftImage[],
@@ -120,10 +132,11 @@ Page({
         this.setData({ loading: false, ready: false, allow: false, error: '开启厨师身份后才能发布或编辑菜品' });
         return;
       }
-      if (this.data.editing) {
-        const detail = await api.request<DishDetail>({ path: `/dishes/${this.data.id}` });
-        this.populate(detail);
-      }
+      const [detail] = await Promise.all([
+        this.data.editing ? api.request<DishDetail>({ path: `/dishes/${this.data.id}` }) : null,
+        this.loadCategories(),
+      ]);
+      if (detail) this.populate(detail);
       this.setData({ loading: false, ready: true, allow: true });
       this.refreshCounts();
     } catch (error) {
@@ -135,6 +148,7 @@ Page({
     const content: DishContent | null = detail.draft ?? detail.published;
     if (!content) throw new Error('菜品不存在或不可见');
     this.setData({
+      categoryId: detail.category?.id ?? NO_CATEGORY,
       name: content.name,
       description: content.description,
       gallery: content.images.map((image) => this.fromServerImage(image)),
@@ -365,6 +379,35 @@ Page({
     return next;
   },
 
+  onCategoryPick(event: TapEvent) {
+    const id = event.currentTarget.dataset.id;
+    if (id !== undefined) this.setData({ categoryId: id });
+  },
+
+  /**
+   * A save conflict means the picked category was deleted meanwhile (or the save raced another one).
+   * Refreshes only the category options; the rest of the form stays as typed.
+   */
+  async handleCategoryConflict(error: unknown) {
+    try {
+      await this.loadCategories();
+    } catch {
+      // Keep the old options; the message below still asks to retry.
+    }
+    const picked = this.data.categoryId;
+    if (picked && !this.data.categoryOptions.some(option => option.id === picked)) {
+      this.setData({ categoryId: NO_CATEGORY });
+      await showModal('分类已被删除', { content: '所选分类刚被删除，已刷新分类，请重新选择后再保存。', confirmText: '知道了' });
+      return;
+    }
+    wx.showToast({ title: errorMessage(error), icon: 'none' });
+  },
+
+  async loadCategories() {
+    const { categories } = await getApp<AppGlobal>().api.request<DishCategoryListResponse>({ path: '/dish-categories' });
+    this.setData({ categoryOptions: categoryOptions(categories) });
+  },
+
   onSubmit() {
     if (this.data.saving) return;
     if (!this.data.name.trim()) {
@@ -394,7 +437,8 @@ Page({
       wx.showToast({ title: '已提交审核', icon: 'success' });
       wx.redirectTo({ url: `/pages/dish/detail?id=${encodeURIComponent(detail.id)}` });
     } catch (error) {
-      wx.showToast({ title: errorMessage(error), icon: 'none' });
+      if (apiStatus(error) === 409) await this.handleCategoryConflict(error);
+      else wx.showToast({ title: errorMessage(error), icon: 'none' });
     } finally {
       this.setData({ saving: false });
     }
@@ -425,6 +469,7 @@ Page({
       imageIds,
       ingredients,
       steps,
+      categoryId: this.data.categoryId || null,
     };
   },
 });

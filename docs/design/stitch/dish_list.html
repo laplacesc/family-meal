@@ -96,6 +96,22 @@
       </div>
     </div>
 
+    <!-- Category Tabs (全部 → 家庭分类 → 未分类) + cook-only 管理 entry -->
+    <div class="flex items-center mb-3 border-b border-[#DDE3EE]">
+      <div class="flex-1 flex items-center gap-4 overflow-x-auto no-scrollbar text-sm whitespace-nowrap">
+        <button class="relative py-2 text-[#2B4C9B] font-semibold flex-shrink-0">全部<span class="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-[#2B4C9B]"></span></button>
+        <button class="py-2 text-[#526077] flex-shrink-0">主食</button>
+        <button class="py-2 text-[#526077] flex-shrink-0">点心</button>
+        <button class="py-2 text-[#526077] flex-shrink-0">汤羹</button>
+        <button class="py-2 text-[#526077] flex-shrink-0">素菜</button>
+        <button class="py-2 text-[#526077] flex-shrink-0">荤菜</button>
+        <button class="py-2 text-[#526077] flex-shrink-0">饮品</button>
+        <button class="py-2 text-[#7A869A] flex-shrink-0">未分类</button>
+      </div>
+      <!-- 仅厨师可见 -->
+      <button class="flex-shrink-0 pl-3 ml-1 py-2 border-l border-[#DDE3EE] text-xs font-medium text-[#2B4C9B]">管理</button>
+    </div>
+
     <!-- Filter / Sort Chips -->
     <div class="flex items-center space-x-2 mb-4 overflow-x-auto no-scrollbar">
       <!-- Active Chip: 最近常点 -->
@@ -353,6 +369,13 @@
         </div>
       </div>
 
+    </div>
+
+    <!-- Empty category state (e.g. 选中「饮品」且暂无菜品)：保留分类条，只替换列表区 -->
+    <div class="mt-4 card-sheet py-8 px-4 flex flex-col items-center text-center">
+      <div class="w-12 h-12 rounded-full border-2 border-[#2B4C9B]/30 bg-[#F4F6FA] mb-3"></div>
+      <p class="text-sm font-medium text-[#1A2233]">「饮品」里还没有菜</p>
+      <p class="text-xs text-[#7A869A] mt-1">厨师编辑菜品时可以把它放进这个分类</p>
     </div>
   </main>
 

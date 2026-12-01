@@ -36,6 +36,13 @@
       "when": 1796003177928,
       "tag": "0004_membership_removed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796140118014,
+      "tag": "0005_dish_categories",
+      "breakpoints": true
     }
   ]
 }

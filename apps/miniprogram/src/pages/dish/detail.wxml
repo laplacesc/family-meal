@@ -34,6 +34,7 @@
     </view>
 
     <view class="card head">
+      <text wx:if="{{categoryName}}" class="category-pill">{{categoryName}}</text>
       <text class="dish-title">{{name}}</text>
       <view class="rating">
         <text wx:if="{{ratingStars}}" class="stars" aria-hidden="true">{{ratingStars}}</text>

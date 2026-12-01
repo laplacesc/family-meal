@@ -87,6 +87,18 @@
         </div>
       </div>
 
+      <!-- Category tabs: 全部 → 家庭分类 → 未分类；切换不清空已选 -->
+      <div class="px-4 flex items-center gap-4 overflow-x-auto custom-scrollbar text-[13px] whitespace-nowrap border-b border-hairline/60 mb-2.5">
+        <button class="relative flex-shrink-0 py-1.5 text-cobalt font-semibold">全部<span class="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-cobalt"></span></button>
+        <button class="flex-shrink-0 py-1.5 text-muted">主食</button>
+        <button class="flex-shrink-0 py-1.5 text-muted">点心</button>
+        <button class="flex-shrink-0 py-1.5 text-muted">汤羹</button>
+        <button class="flex-shrink-0 py-1.5 text-muted">素菜</button>
+        <button class="flex-shrink-0 py-1.5 text-muted">荤菜</button>
+        <button class="flex-shrink-0 py-1.5 text-muted">饮品</button>
+        <button class="flex-shrink-0 py-1.5 text-muted/80">未分类</button>
+      </div>
+
       <!-- 3. One row of sort chips -->
       <div class="px-4 pb-3 flex items-center gap-2 overflow-x-auto custom-scrollbar">
         <!-- Active Chip -->
@@ -363,7 +375,7 @@
           <span class="text-xs text-muted">道</span>
         </div>
         <div class="text-[11px] text-muted truncate mt-0.5 leading-tight">
-          红烧肉、番茄炒蛋、宫保鸡丁
+          红烧肉、番茄炒蛋、宫保鸡丁 · 切换分类不影响已选
         </div>
       </div>
 

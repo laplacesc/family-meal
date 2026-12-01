@@ -1,11 +1,22 @@
-import { createHash } from 'node:crypto';
-import { ERROR_CODES } from '@family-meal/shared';
-import type { DishDetail, DishListResponse, DishSummary, HouseholdSummary, InviteCreated, LoginResponse, UploadStatus, UploadTicket } from '@family-meal/shared';
+import { createHash, randomUUID } from 'node:crypto';
+import { DEFAULT_DISH_CATEGORIES, DISH_CATEGORIES_MAX, ERROR_CODES, UNCATEGORIZED } from '@family-meal/shared';
+import type {
+  DishCategory,
+  DishCategoryListResponse,
+  DishDetail,
+  DishListResponse,
+  DishSummary,
+  HouseholdSummary,
+  InviteCreated,
+  LoginResponse,
+  UploadStatus,
+  UploadTicket,
+} from '@family-meal/shared';
 import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
-import { dishes, images } from '../src/db/schema';
+import { dishRevisions, dishes, images } from '../src/db/schema';
 import { IMAGE_RECHECK_MS, UNUSED_IMAGE_TTL_MS, deleteUnusedImages, recheckPendingImages } from '../src/dishes/images';
 import { deriveDishStatus, registerDishRoutes } from '../src/dishes/routes';
 import { registerWechatEvents } from '../src/dishes/wechat-events';
@@ -560,5 +571,169 @@ describe('unused image cleanup', () => {
     const failing = { delete: () => Promise.reject(new Error('COS down')) };
     expect(await deleteUnusedImages({ db, storage: failing }, clock)).toBe(0);
     expect(await db.select().from(images).where(eq(images.id, orphan.imageId))).toHaveLength(1);
+  });
+});
+
+describe('dish categories', () => {
+  const categories = async (who: Caller, household: string) => {
+    const res = await call(who, 'GET', '/dish-categories', undefined, household);
+    expect(res.statusCode).toBe(200);
+    return res.json<DishCategoryListResponse>().categories;
+  };
+  const idOf = async (who: Caller, household: string, name: string) =>
+    (await categories(who, household)).find(category => category.name === name)!.id;
+  const filtered = async (who: Caller, household: string, query: string) => {
+    const res = await call(who, 'GET', `/dishes?${query}`, undefined, household);
+    expect(res.statusCode).toBe(200);
+    return res.json<DishListResponse>().dishes.map(dish => dish.name);
+  };
+
+  it('seeds the defaults for a new household; members read without counts', async () => {
+    const { cook, member, household } = await kitchen('cat-defaults');
+    expect((await categories(cook, household)).map(c => [c.name, c.dishCount])).toEqual(
+      DEFAULT_DISH_CATEGORIES.map(name => [name, 0]),
+    );
+    expect((await categories(member, household)).every(c => c.dishCount === null)).toBe(true);
+  });
+
+  it('lets cooks create, rename and reorder, and rejects bad names', async () => {
+    const { cook, member, household } = await kitchen('cat-manage');
+    const created = await call(cook, 'POST', '/dish-categories', { name: ' 凉菜 ' }, household);
+    expect(created.statusCode).toBe(201);
+    const cold = created.json<DishCategory>();
+    expect(cold).toMatchObject({ name: '凉菜', dishCount: 0 });
+    expect((await categories(cook, household)).at(-1)!.id).toBe(cold.id);
+
+    expect((await call(cook, 'POST', '/dish-categories', { name: '凉菜' }, household)).statusCode).toBe(409);
+    expect((await call(cook, 'PUT', `/dish-categories/${cold.id}`, { name: '主食' }, household)).statusCode).toBe(409);
+    expect((await call(cook, 'POST', '/dish-categories', { name: '一二三四五六七八九十一' }, household)).statusCode).toBe(422);
+    expect((await call(cook, 'POST', '/dish-categories', { name: '   ' }, household)).statusCode).toBe(422);
+    expect((await call(cook, 'POST', '/dish-categories', { name: '违规菜' }, household)).json().error)
+      .toMatchObject({ code: ERROR_CODES.CONTENT_REJECTED, message: '分类名称未通过检测，请修改后重试' });
+    checker.unavailable = true;
+    expect((await call(cook, 'POST', '/dish-categories', { name: '夜宵' }, household)).statusCode).toBe(503);
+    checker.unavailable = false;
+    expect((await call(member, 'POST', '/dish-categories', { name: '夜宵' }, household)).statusCode).toBe(403);
+
+    const renamed = await call(cook, 'PUT', `/dish-categories/${cold.id}`, { name: '冷盘' }, household);
+    expect(renamed.json<DishCategory>()).toMatchObject({ id: cold.id, name: '冷盘' });
+    expect((await call(cook, 'PUT', `/dish-categories/${randomUUID()}`, { name: '别的' }, household)).statusCode).toBe(404);
+
+    const ids = (await categories(cook, household)).map(c => c.id).reverse();
+    const reordered = await call(cook, 'PUT', '/dish-categories/order', { categoryIds: ids }, household);
+    expect(reordered.json<DishCategoryListResponse>().categories.map(c => c.id)).toEqual(ids);
+    expect((await call(cook, 'PUT', '/dish-categories/order', { categoryIds: ids.slice(1) }, household)).statusCode).toBe(409);
+    expect((await call(cook, 'PUT', '/dish-categories/order', { categoryIds: [...ids.slice(1), ids[1]] }, household)).statusCode)
+      .toBe(422);
+    expect((await call(member, 'PUT', '/dish-categories/order', { categoryIds: ids }, household)).statusCode).toBe(403);
+  });
+
+  it(`stops at ${DISH_CATEGORIES_MAX} categories`, async () => {
+    const { cook, household } = await kitchen('cat-max');
+    for (let i = DEFAULT_DISH_CATEGORIES.length; i < DISH_CATEGORIES_MAX; i++) {
+      expect((await call(cook, 'POST', '/dish-categories', { name: `分类${i}` }, household)).statusCode).toBe(201);
+    }
+    expect((await call(cook, 'POST', '/dish-categories', { name: '再来一个' }, household)).statusCode).toBe(409);
+  });
+
+  it('files dishes immediately, keeps the category when omitted and clears it on null', async () => {
+    const { cook, member, household } = await kitchen('cat-dish');
+    const meat = await idOf(cook, household, '荤菜');
+    const soup = await idOf(cook, household, '汤羹');
+    const dish = await publish(cook, household, [], { categoryId: meat });
+    expect(dish.category).toEqual({ id: meat, name: '荤菜' });
+
+    // The text edit waits for its image's verdict, the category does not.
+    const image = await uploadImage(cook, household);
+    const edit = await call(cook, 'PUT', `/dishes/${dish.id}`, dishBody([image.imageId], { categoryId: soup }), household);
+    expect(edit.json<DishDetail>()).toMatchObject({ draft: { status: 'pending' }, category: { id: soup, name: '汤羹' } });
+    expect((await detail(member, household, dish.id)).json<DishDetail>().category).toEqual({ id: soup, name: '汤羹' });
+    expect((await list(member, household))[0]!.category).toEqual({ id: soup, name: '汤羹' });
+
+    expect((await call(cook, 'PUT', `/dishes/${dish.id}`, dishBody([]), household)).json<DishDetail>().category)
+      .toEqual({ id: soup, name: '汤羹' });
+    expect((await call(cook, 'PUT', `/dishes/${dish.id}`, dishBody([], { categoryId: null }), household)).json<DishDetail>().category)
+      .toBeNull();
+  });
+
+  it('rejects a deleted or foreign category without saving a revision', async () => {
+    const { cook, household } = await kitchen('cat-stale');
+    const other = await kitchen('cat-stale-other');
+    const foreign = await idOf(other.cook, other.household, '主食');
+    expect((await call(cook, 'POST', '/dishes', dishBody([], { categoryId: foreign }), household)).statusCode).toBe(409);
+    expect(await list(cook, household)).toEqual([]);
+
+    const dish = await publish(cook, household, []);
+    const revisionsBefore = await db.select().from(dishRevisions).where(eq(dishRevisions.dishId, dish.id));
+    const edit = await call(cook, 'PUT', `/dishes/${dish.id}`, dishBody([], { name: '新名字', categoryId: foreign }), household);
+    expect(edit.statusCode).toBe(409);
+    expect(await db.select().from(dishRevisions).where(eq(dishRevisions.dishId, dish.id))).toEqual(revisionsBefore);
+
+    // The composite foreign key refuses another household's category even without the route checks.
+    await expect(db.update(dishes).set({ categoryId: foreign }).where(eq(dishes.id, dish.id)))
+      .rejects.toMatchObject({ cause: { code: '23503', constraint: 'dishes_category_fk' } });
+  });
+
+  it('never brings a deleted default category back', async () => {
+    const { cook, household } = await kitchen('cat-default-gone');
+    const staple = await idOf(cook, household, '主食');
+    expect((await call(cook, 'DELETE', `/dish-categories/${staple}?expectedDishCount=0`, undefined, household)).statusCode).toBe(204);
+    await publish(cook, household, []);
+    expect((await categories(cook, household)).map(c => c.name)).toEqual(DEFAULT_DISH_CATEGORIES.slice(1));
+  });
+
+  it('pages through one category without gaps or repeats', async () => {
+    const { cook, member, household } = await kitchen('cat-pages');
+    const meat = await idOf(cook, household, '荤菜');
+    const filed: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      filed.push((await publish(cook, household, [], { name: `荤${i}`, categoryId: meat })).id);
+      await publish(cook, household, [], { name: `素${i}` });
+    }
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const query = `/dishes?categoryId=${meat}&limit=2${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+      const page: DishListResponse = (await call(member, 'GET', query, undefined, household)).json();
+      seen.push(...page.dishes.map(dish => dish.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(seen.sort()).toEqual(filed.sort());
+  });
+
+  it('filters by category or uncategorized together with search and sort', async () => {
+    const { cook, member, household } = await kitchen('cat-filter');
+    const meat = await idOf(cook, household, '荤菜');
+    for (const [name, categoryId] of [['红烧肉', meat], ['红烧茄子', undefined], ['白切鸡', meat]] as const) {
+      await publish(cook, household, [], { name, categoryId });
+      clock = new Date(clock.getTime() + 1000);
+    }
+
+    expect(await filtered(member, household, `categoryId=${meat}`)).toEqual(['白切鸡', '红烧肉']);
+    expect(await filtered(member, household, `categoryId=${meat}&q=${encodeURIComponent('红烧')}&sort=rating`)).toEqual(['红烧肉']);
+    expect(await filtered(member, household, `categoryId=${UNCATEGORIZED}`)).toEqual(['红烧茄子']);
+    expect(await filtered(member, household, '')).toHaveLength(3);
+    expect(await filtered(member, household, `categoryId=${await idOf(cook, household, '饮品')}`)).toEqual([]);
+    expect((await call(member, 'GET', `/dishes?categoryId=${randomUUID()}`, undefined, household)).statusCode).toBe(404);
+    expect((await call(member, 'GET', '/dishes?categoryId=nope', undefined, household)).statusCode).toBe(422);
+  });
+
+  it('deletes after the cook confirms the current count, leaving the dishes uncategorized', async () => {
+    const { cook, member, household } = await kitchen('cat-delete');
+    const meat = await idOf(cook, household, '荤菜');
+    const dish = await publish(cook, household, [], { categoryId: meat });
+    expect((await categories(cook, household)).find(c => c.id === meat)!.dishCount).toBe(1);
+
+    const stale = await call(cook, 'DELETE', `/dish-categories/${meat}?expectedDishCount=0`, undefined, household);
+    expect(stale.statusCode).toBe(409);
+    expect(stale.json().error).toMatchObject({ code: ERROR_CODES.CONFLICT, details: { dishCount: 1 } });
+    expect((await call(member, 'DELETE', `/dish-categories/${meat}?expectedDishCount=1`, undefined, household)).statusCode).toBe(403);
+
+    expect((await call(cook, 'DELETE', `/dish-categories/${meat}?expectedDishCount=1`, undefined, household)).statusCode).toBe(204);
+    expect((await categories(cook, household)).some(c => c.id === meat)).toBe(false);
+    expect((await detail(member, household, dish.id)).json<DishDetail>()).toMatchObject({ status: 'listed', category: null });
+    expect(await filtered(member, household, `categoryId=${UNCATEGORIZED}`)).toEqual(['番茄炒蛋']);
+    expect((await call(cook, 'PUT', `/dishes/${dish.id}`, dishBody([], { categoryId: meat }), household)).statusCode).toBe(409);
+    expect((await call(cook, 'DELETE', `/dish-categories/${meat}?expectedDishCount=0`, undefined, household)).statusCode).toBe(404);
   });
 });

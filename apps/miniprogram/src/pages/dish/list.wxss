@@ -1,3 +1,5 @@
+@import './category-tabs.wxss';
+
 .with-bar {
   padding-bottom: calc(180rpx + env(safe-area-inset-bottom));
 }

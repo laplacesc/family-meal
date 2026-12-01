@@ -1,3 +1,4 @@
+<import src="./category-tabs.wxml" />
 <view class="screen {{isCook ? 'with-bar' : ''}}">
   <view class="search-bar">
     <view class="search-field">
@@ -14,6 +15,8 @@
     </view>
     <text wx:if="{{query}}" class="clear-link" bindtap="onClearQuery">清除</text>
   </view>
+
+  <template is="category-tabs" data="{{tabs, category, manage: isCook}}" />
 
   <view class="sort-row">
     <view
@@ -32,9 +35,7 @@
     <button class="secondary mini" size="mini" bindtap="onRetry">重试</button>
   </view>
 
-  <view wx:elif="{{dishes.length === 0}}" class="muted state">
-    {{query ? '没有找到匹配的菜品' : '还没有菜品'}}
-  </view>
+  <view wx:elif="{{dishes.length === 0}}" class="muted state">{{emptyText}}</view>
 
   <block wx:else>
     <view class="dish-grid">

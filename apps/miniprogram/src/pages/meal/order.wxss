@@ -1,3 +1,5 @@
+@import '../dish/category-tabs.wxss';
+
 /* Sizes follow docs/design/stitch/order_pick.html and order_notes.html at 1px = 2rpx. */
 .with-bar {
   padding-top: 0;

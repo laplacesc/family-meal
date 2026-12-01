@@ -1,3 +1,4 @@
+<import src="../dish/category-tabs.wxml" />
 <view class="screen with-bar">
   <view wx:if="{{loading}}" class="muted state">正在读取…</view>
   <view wx:elif="{{!ready}}" class="card">
@@ -32,6 +33,8 @@
         </view>
       </view>
 
+      <template is="category-tabs" data="{{tabs, category, manage: false}}" />
+
       <view class="sort-row">
         <view
           wx:for="{{sortOptions}}"
@@ -48,7 +51,7 @@
       <text>{{listError}}</text>
       <button class="secondary mini" size="mini" bindtap="loadDishes">重试</button>
     </view>
-    <view wx:elif="{{!dishes.length}}" class="muted state">{{query ? '没有找到匹配的菜品' : '还没有可点的菜'}}</view>
+    <view wx:elif="{{!dishes.length}}" class="muted state">{{emptyText}}</view>
     <view wx:else class="dish-list">
       <view
         wx:for="{{dishes}}"
@@ -94,7 +97,7 @@
           <text class="count-number">{{picked.length}}</text>
           <text class="count-label">道</text>
         </view>
-        <view wx:if="{{pickedNames}}" class="picked-names">{{pickedNames}}</view>
+        <view wx:if="{{pickedNames}}" class="picked-names">{{pickedNames}} · 切换分类不影响已选</view>
       </view>
       <button class="primary order-action" disabled="{{!picked.length}}" bindtap="onNext">下一步 加备注 ›</button>
     </view>

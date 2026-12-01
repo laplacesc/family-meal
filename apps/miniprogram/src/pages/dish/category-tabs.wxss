@@ -1,0 +1,52 @@
+.category-bar {
+  display: flex;
+  align-items: center;
+  margin: 0 32rpx 20rpx;
+  border-bottom: 1rpx solid #dde3ee;
+}
+
+.category-tabs {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.category-tab {
+  display: inline-block;
+  position: relative;
+  padding: 16rpx 0;
+  margin-right: 32rpx;
+  color: #526077;
+  font-size: 28rpx;
+  line-height: 1.4;
+}
+
+.category-tab-muted {
+  color: #7a869a;
+}
+
+.category-tab-active {
+  color: #2b4c9b;
+  font-weight: 600;
+}
+
+.category-tab-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4rpx;
+  border-radius: 4rpx;
+  background: #2b4c9b;
+}
+
+.category-manage {
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  padding: 12rpx 0 12rpx 24rpx;
+  border-left: 1rpx solid #dde3ee;
+  color: #2b4c9b;
+  font-size: 24rpx;
+  font-weight: 500;
+}

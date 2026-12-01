@@ -30,9 +30,21 @@ export const images = pgTable('images', {
   index('images_checking_by_submitted_at').on(table.submittedAt).where(sql`${table.checkStatus} = 'checking'`),
 ]);
 
+/** A household's first-level dish categories, shown in `sort_order` then `id` order. */
+export const dishCategories = pgTable('dish_categories', {
+  id: uuid().defaultRandom().primaryKey(),
+  householdId: uuid('household_id').notNull().references(() => households.id),
+  name: text().notNull(),
+  sortOrder: integer('sort_order').notNull(),
+}, table => [
+  unique('dish_categories_household_id_id_unique').on(table.householdId, table.id),
+  unique('dish_categories_household_id_name_unique').on(table.householdId, table.name),
+]);
+
 /**
  * Members only ever read `published_revision_id`; edits create a revision and move `latest_revision_id`.
  * Both pointers are set in the creating transaction and may only name revisions of this dish.
+ * `category_id` is not part of a revision: changing it takes effect at once.
  */
 export const dishes = pgTable('dishes', {
   id: uuid().defaultRandom().primaryKey(),
@@ -41,6 +53,7 @@ export const dishes = pgTable('dishes', {
   listing: dishListing('listing').notNull().default('listed'),
   publishedRevisionId: uuid('published_revision_id'),
   latestRevisionId: uuid('latest_revision_id'),
+  categoryId: uuid('category_id'),
   createdAt: at('created_at').notNull().defaultNow(),
 }, (table): PgTableExtraConfigValue[] => [
   unique('dishes_household_id_id_unique').on(table.householdId, table.id),
@@ -54,6 +67,12 @@ export const dishes = pgTable('dishes', {
     columns: [table.id, table.latestRevisionId],
     foreignColumns: [dishRevisions.dishId, dishRevisions.id],
   }),
+  foreignKey({
+    name: 'dishes_category_fk',
+    columns: [table.householdId, table.categoryId],
+    foreignColumns: [dishCategories.householdId, dishCategories.id],
+  }),
+  index('dishes_by_category').on(table.householdId, table.categoryId),
 ]);
 
 export const dishRevisions = pgTable('dish_revisions', {

@@ -25,6 +25,13 @@ export const DISH_DESCRIPTION_MAX = 2000;
 export const DISH_INGREDIENTS_MAX = 50;
 export const DISH_STEPS_MAX = 30;
 
+/** Seeded once into every household, in this order; afterwards they are ordinary, editable categories. */
+export const DEFAULT_DISH_CATEGORIES = ['主食', '点心', '汤羹', '素菜', '荤菜', '饮品'] as const;
+export const DISH_CATEGORY_NAME_MAX = 10;
+export const DISH_CATEGORIES_MAX = 30;
+/** `GET /dishes?categoryId=uncategorized` lists dishes filed under no category. */
+export const UNCATEGORIZED = 'uncategorized';
+
 /** Display text of an ingredient amount: "300 克", "2", or "适量" when neither quantity nor unit is given. */
 export function ingredientAmount({ quantity, unit }: { quantity?: string; unit?: string }): string {
   const text = [quantity, unit].filter(Boolean).join(' ');

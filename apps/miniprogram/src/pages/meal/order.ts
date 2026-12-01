@@ -1,6 +1,7 @@
-import type { DishListResponse, DishSummary, MealDetail, OrderItemView, UserProfile } from '@family-meal/shared';
+import type { DishCategoryListResponse, DishListResponse, DishSummary, MealDetail, OrderItemView, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
+import { ALL_CATEGORIES, CATEGORY_GONE, categoryParam, categoryTabs, emptyListText, isGoneCategory } from '../dish/category';
 import { DISH_SORT_OPTIONS, orderRecencyFormatter, ratingSummary } from '../dish/model';
 import type { DishSort, RatingSummary } from '../dish/model';
 import { presentMeal } from './shared';
@@ -47,6 +48,10 @@ Page({
     query: '',
     sort: DISH_SORT_OPTIONS[0].value as DishSort,
     sortOptions: DISH_SORT_OPTIONS,
+    /** Selected filter: ALL_CATEGORIES, a category id, or UNCATEGORIZED. */
+    category: ALL_CATEGORIES,
+    tabs: categoryTabs([]),
+    emptyText: '',
     listLoading: false,
     listError: '',
     dishes: [] as DishRow[],
@@ -108,7 +113,7 @@ Page({
     const params = [`sort=${this.data.sort}`];
     const query = this.data.query.trim();
     if (query) params.push(`q=${encodeURIComponent(query)}`);
-    return `/dishes?${params.join('&')}`;
+    return `/dishes?${params.join('&')}${categoryParam(this.data.category)}`;
   },
 
   toRows(dishes: readonly DishSummary[]): DishRow[] {
@@ -125,17 +130,34 @@ Page({
     }));
   },
 
-  /** First page for the current search and sort; a newer search discards an older response. */
+  /** First page for the current search, sort and category; a newer one discards an older response. */
   async loadDishes() {
     const request = ++this.listRequest;
     const path = this.listPath();
     this.setData({ listLoading: true, listError: '', moreError: '' });
     try {
-      const page = await getApp<AppGlobal>().api.request<DishListResponse>({ path });
+      const { api } = getApp<AppGlobal>();
+      const [{ categories }, page] = await Promise.all([
+        api.request<DishCategoryListResponse>({ path: '/dish-categories' }),
+        api.request<DishListResponse>({ path }),
+      ]);
       if (request !== this.listRequest) return;
-      this.setData({ dishes: this.toRows(page.dishes), nextCursor: page.nextCursor });
+      const tabs = categoryTabs(categories);
+      const { category, query } = this.data;
+      if (!tabs.some(tab => tab.id === category)) {
+        this.categoryGone();
+        return;
+      }
+      this.setData({
+        tabs,
+        emptyText: emptyListText(query, category, tabs, '还没有可点的菜'),
+        dishes: this.toRows(page.dishes),
+        nextCursor: page.nextCursor,
+      });
     } catch (error) {
-      if (request === this.listRequest) this.setData({ listError: errorMessage(error, '菜品读取失败，请重试') });
+      if (request !== this.listRequest) return;
+      if (isGoneCategory(this.data.category, error)) this.categoryGone();
+      else this.setData({ listError: errorMessage(error, '菜品读取失败，请重试') });
     } finally {
       if (request === this.listRequest) this.setData({ listLoading: false });
     }
@@ -153,7 +175,9 @@ Page({
       if (request !== this.listRequest) return;
       this.setData({ dishes: [...this.data.dishes, ...this.toRows(page.dishes)], nextCursor: page.nextCursor });
     } catch (error) {
-      if (request === this.listRequest) this.setData({ moreError: errorMessage(error, '读取失败') });
+      if (request !== this.listRequest) return;
+      if (isGoneCategory(this.data.category, error)) this.categoryGone();
+      else this.setData({ moreError: errorMessage(error, '读取失败') });
     } finally {
       this.setData({ loadingMore: false });
     }
@@ -169,6 +193,20 @@ Page({
     const sort = event.currentTarget.dataset.value as DishSort;
     if (sort === this.data.sort) return;
     this.setData({ sort });
+    void this.loadDishes();
+  },
+  /** Picks and their notes live in `picked`, so switching categories keeps them. */
+  onCategoryChange(event: TapEvent) {
+    const category = event.currentTarget.dataset.id;
+    if (category === undefined || category === this.data.category) return;
+    this.setData({ category });
+    void this.loadDishes();
+  },
+
+  /** The category being browsed was deleted by a cook: say so and show every dish. */
+  categoryGone() {
+    wx.showToast({ title: CATEGORY_GONE, icon: 'none' });
+    this.setData({ category: ALL_CATEGORIES });
     void this.loadDishes();
   },
 

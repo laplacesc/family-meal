@@ -1,0 +1,69 @@
+<view class="screen {{orderDirty ? 'with-bar' : ''}}">
+  <view wx:if="{{loading && !ready}}" class="muted state">加载中…</view>
+
+  <view wx:elif="{{!ready}}" class="error state">
+    <text>{{error}}</text>
+    <button class="secondary mini" size="mini" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="intro">家人在菜谱和点菜时按这里的顺序浏览分类。删除分类不会删除菜品。</view>
+
+    <view wx:if="{{categories.length}}" class="category-list">
+      <view wx:for="{{categories}}" wx:key="id" class="category-row">
+        <view class="category-main">
+          <text class="category-name">{{item.name}}</text>
+          <text class="category-count">{{item.dishCount}} 道菜</text>
+        </view>
+        <view class="category-actions">
+          <view
+            class="icon-btn {{index === 0 ? 'off' : ''}}"
+            aria-role="button"
+            aria-label="上移{{item.name}}"
+            aria-disabled="{{index === 0}}"
+            data-index="{{index}}"
+            data-dir="up"
+            bindtap="onMove"
+          ><image class="icon-img" src="/pages/dish/arrow-up.svg" mode="aspectFit" /></view>
+          <view
+            class="icon-btn {{index === categories.length - 1 ? 'off' : ''}}"
+            aria-role="button"
+            aria-label="下移{{item.name}}"
+            aria-disabled="{{index === categories.length - 1}}"
+            data-index="{{index}}"
+            data-dir="down"
+            bindtap="onMove"
+          ><image class="icon-img" src="/pages/dish/arrow-down.svg" mode="aspectFit" /></view>
+          <text class="row-link" aria-role="button" data-index="{{index}}" bindtap="onRename">改名</text>
+          <text class="row-link row-link-danger" aria-role="button" data-index="{{index}}" bindtap="onDelete">删除</text>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="muted state">还没有分类，在下面添加一个吧</view>
+
+    <view class="add-row">
+      <input
+        class="add-input"
+        value="{{newName}}"
+        maxlength="{{nameMax}}"
+        placeholder="分类名称，最多 {{nameMax}} 个字"
+        aria-label="新分类名称"
+        confirm-type="done"
+        bindinput="onNewNameInput"
+        bindconfirm="onAdd"
+      />
+      <text
+        class="add-link {{busy || categories.length >= categoriesMax ? 'add-link-off' : ''}}"
+        aria-role="button"
+        aria-disabled="{{busy || categories.length >= categoriesMax}}"
+        bindtap="onAdd"
+      >添加</text>
+    </view>
+    <view class="hint">最多 {{categoriesMax}} 个分类</view>
+
+    <view wx:if="{{orderDirty}}" class="bottom-bar">
+      <view class="sort-hint">排序有改动，保存后家人可见</view>
+      <button class="primary" disabled="{{busy}}" loading="{{busy}}" bindtap="onSaveOrder">保存排序</button>
+    </view>
+  </block>
+</view>

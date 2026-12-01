@@ -27,6 +27,23 @@
       </view>
       <view class="field">
         <view class="field-row">
+          <text class="field-label" id="dish-category">分类（选填）</text>
+          <text class="counter">单选，可不分类</text>
+        </view>
+        <view class="category-options" role="radiogroup" aria-labelledby="dish-category">
+          <view
+            wx:for="{{categoryOptions}}"
+            wx:key="id"
+            class="category-option {{item.id === categoryId ? 'category-option-on' : ''}} {{item.id ? '' : 'category-option-none'}}"
+            role="radio"
+            aria-checked="{{item.id === categoryId}}"
+            data-id="{{item.id}}"
+            bindtap="onCategoryPick"
+          >{{item.name}}</view>
+        </view>
+      </view>
+      <view class="field">
+        <view class="field-row">
           <label class="field-label" for="dish-desc">描述（选填）</label>
           <text class="counter">{{description.length}}/{{descriptionMax}}</text>
         </view>

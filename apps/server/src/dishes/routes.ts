@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   DISH_MAX_IMAGES,
   ERROR_CODES,
+  UNCATEGORIZED,
   createUploadBodySchema,
   dishBodySchema,
   dishListQuerySchema,
@@ -18,7 +19,7 @@ import type {
   UploadStatus,
   UploadTicket,
 } from '@family-meal/shared';
-import { and, eq, ilike, inArray, isNotNull, max, sql } from 'drizzle-orm';
+import { and, eq, ilike, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -34,10 +35,11 @@ import type { SortKey } from '../pagination';
 import type { ObjectStorage } from '../providers/cos';
 import type { ContentChecker } from '../providers/wechat';
 import { dishLastOrderedAt, dishRatings } from '../reviews/aggregates';
+import { lockDishCategory, registerDishCategoryRoutes, requireDishCategory } from './categories';
 import { deriveRevisionStatus, imageVisibleUrl, submitImageCheck } from './images';
 import type { ImageRow } from './images';
 import { orderItems } from '../meals/schema';
-import { dishRevisionImages, dishRevisions, dishes, images } from './schema';
+import { dishCategories, dishRevisionImages, dishRevisions, dishes, images } from './schema';
 
 /** msg_sec_check / media_check_async scene 3 (论坛): dishes are posts shared with the household. */
 const DISH_SCENE = 3;
@@ -79,6 +81,7 @@ function requireCook(request: FastifyRequest) {
 
 export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
   const { db, storage, checker, access, now = () => new Date() } = deps;
+  registerDishCategoryRoutes(app, { db, checker, access });
 
   const uploadStatus = (image: ImageRow): UploadStatus => ({
     imageId: image.id,
@@ -161,13 +164,16 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
 
   const published = alias(dishRevisions, 'published');
   const latest = alias(dishRevisions, 'latest');
+  /** `{ id, name }` of the dish's category, null when uncategorized (select alongside a left join of dishCategories). */
+  const categoryRef = { id: dishCategories.id, name: dishCategories.name };
 
   /** The dish as `request`'s member sees it; 404 when it is not visible to them. */
   async function loadDetail(request: FastifyRequest, dishId: string): Promise<DishDetail> {
     const { householdId, isCook } = request.household;
-    const [row] = await db.select({ dish: dishes, published, latest }).from(dishes)
+    const [row] = await db.select({ dish: dishes, published, latest, category: categoryRef }).from(dishes)
       .leftJoin(published, eq(published.id, dishes.publishedRevisionId))
       .innerJoin(latest, eq(latest.id, dishes.latestRevisionId))
+      .leftJoin(dishCategories, eq(dishCategories.id, dishes.categoryId))
       .where(and(eq(dishes.householdId, householdId), eq(dishes.id, dishId)));
     if (!row || (!isCook && !row.published)) throw notFound();
     const draft = isCook && row.latest.id !== row.published?.id ? row.latest : null;
@@ -184,12 +190,18 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
       draft: draft ? contents.get(draft.id)! : null,
       rating: ratings.get(dishId) ?? null,
       lastOrderedAt: lastOrdered.get(dishId) ?? null,
+      category: row.category,
     };
   }
 
   app.get('/dishes', { preHandler: access.requireHousehold }, async request => {
     const { householdId, isCook } = request.household;
-    const { q, sort, cursor, limit } = dishListQuerySchema.parse(request.query);
+    const { q, sort, categoryId, cursor, limit } = dishListQuerySchema.parse(request.query);
+    const categoryFilter = categoryId === undefined
+      ? undefined
+      : categoryId === UNCATEGORIZED
+        ? isNull(dishes.categoryId)
+        : eq(dishes.categoryId, await requireDishCategory(db, householdId, categoryId));
     const name = isCook ? sql<string>`coalesce(${published.name}, ${latest.name})` : published.name;
     const ratingStats = db.select({
       dishId: reviews.dishId,
@@ -206,15 +218,18 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
       recentlyOrdered: [[sql`coalesce(${orderStats.last}, '-infinity'::timestamptz)`, 'timestamptz'], ...newest],
     };
     const keys = sortKeys[sort];
-    const rows = await withCursor(() => db.select({ dish: dishes, published, latest, keys: keyText(keys) }).from(dishes)
+    const rows = await withCursor(() => db.select({ dish: dishes, published, latest, category: categoryRef, keys: keyText(keys) })
+      .from(dishes)
       .leftJoin(published, eq(published.id, dishes.publishedRevisionId))
       .innerJoin(latest, eq(latest.id, dishes.latestRevisionId))
       .leftJoin(ratingStats, eq(ratingStats.dishId, dishes.id))
       .leftJoin(orderStats, eq(orderStats.dishId, dishes.id))
+      .leftJoin(dishCategories, eq(dishCategories.id, dishes.categoryId))
       .where(and(
         eq(dishes.householdId, householdId),
         isCook ? undefined : and(eq(dishes.listing, 'listed'), isNotNull(dishes.publishedRevisionId)),
         q ? ilike(name, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+        categoryFilter,
         cursor ? after(keys, decodeCursor(cursor, keys)) : undefined,
       ))
       .orderBy(...descendingKeys(keys))
@@ -246,6 +261,7 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
       revisionStatus: isCook && row.latest.id !== row.published?.id
         ? row.latest.status as Exclude<DishRevisionStatus, 'approved'>
         : null,
+      category: row.category,
     }));
     const response: DishListResponse = {
       dishes: summaries,
@@ -287,11 +303,15 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
     const allIds = [...new Set([...gallery, ...stepImageIds])];
 
     return db.transaction(async tx => {
-      // Image rows first, dish row second: the same order applyImageVerdict locks them in.
+      // Image rows first, then the category, then the dish row: the order applyImageVerdict and category deletion lock them in.
       const used = await lockUsableImages(tx, householdId, allIds);
+      const categoryId = typeof body.categoryId === 'string'
+        ? await lockDishCategory(tx, householdId, body.categoryId)
+        : body.categoryId;
       let id = dishId;
       if (id === null) {
-        const [dish] = await tx.insert(dishes).values({ householdId, authorId: request.user.id, createdAt: now() })
+        const [dish] = await tx.insert(dishes)
+          .values({ householdId, authorId: request.user.id, categoryId: categoryId ?? null, createdAt: now() })
           .returning({ id: dishes.id });
         id = dish!.id;
       } else {
@@ -299,6 +319,8 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
           .where(and(eq(dishes.householdId, householdId), eq(dishes.id, id)))
           .for('no key update');
         if (!dish) throw notFound();
+        // Omitted (older clients) keeps the current category; it is not part of the revision and applies at once.
+        if (categoryId !== undefined) await tx.update(dishes).set({ categoryId }).where(eq(dishes.id, id));
       }
       const status = deriveRevisionStatus(used.map(image => image.checkStatus));
       const [revision] = await tx.insert(dishRevisions).values({

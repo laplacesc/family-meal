@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type {
-  DishDetail, HouseholdSummary, InviteCreated, LoginResponse, MealDetail, MealView,
+  DishCategoryListResponse, DishDetail, HouseholdSummary, InviteCreated, LoginResponse, MealDetail, MealView,
   NotificationType, OrderItemView, Review, UploadTicket,
 } from '@family-meal/shared';
 import { expect, it } from 'vitest';
@@ -46,7 +46,7 @@ it('publishes a moderated dish, serves a claimed meal, reviews the completed ord
     }
     const [cook, member] = await Promise.all([logIn('cook'), logIn('member')]);
     const scope: { householdId?: string } = {};
-    async function call(token: string, method: 'GET' | 'POST' | 'PUT', url: string, status: number, payload?: object) {
+    async function call(token: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, status: number, payload?: object) {
       const response = await app.inject({
         method, url, payload,
         headers: { authorization: `Bearer ${token}`, ...(scope.householdId ? { 'x-household-id': scope.householdId } : {}) },
@@ -61,10 +61,13 @@ it('publishes a moderated dish, serves a claimed meal, reviews the completed ord
     await call(member, 'POST', `/invites/${token}/join`, 200);
     await call(cook, 'PUT', `/households/${householdId}/cook`, 200, { isCook: true });
 
+    const { categories } = (await call(member, 'GET', '/dish-categories', 200)).json<DishCategoryListResponse>();
+    const meat = categories.find(category => category.name === '荤菜')!;
     const { imageId } = (await call(cook, 'POST', '/uploads', 201, { purpose: 'dish', contentType: 'image/jpeg' })).json<UploadTicket>();
     await call(cook, 'POST', `/uploads/${imageId}/complete`, 200);
     const dish = (await call(cook, 'POST', '/dishes', 201, {
       name: '番茄炒蛋', description: '酸甜下饭', imageIds: [imageId], ingredients: [{ name: '番茄' }], steps: [{ text: '翻炒' }],
+      categoryId: meat.id,
     })).json<DishDetail>();
     await call(member, 'GET', `/dishes/${dish.id}`, 404);
     const timestamp = '1772352000';
@@ -106,6 +109,12 @@ it('publishes a moderated dish, serves a claimed meal, reviews the completed ord
     expect(rated.dishes).toMatchObject([{ id: dish.id, rating: { average: 5, count: 1 } }]);
     const ordered = (await call(member, 'GET', '/dishes?sort=recentlyOrdered', 200)).json<{ dishes: DishDetail[] }>();
     expect(ordered.dishes).toMatchObject([{ id: dish.id, lastOrderedAt: expect.any(String) }]);
+
+    // Deleting the dish's category leaves the dish, its orders and its reviews as they were.
+    await call(cook, 'DELETE', `/dish-categories/${meat.id}?expectedDishCount=1`, 204);
+    expect((await call(member, 'GET', `/dishes/${dish.id}`, 200)).json<DishDetail>()).toMatchObject({ status: 'listed', category: null });
+    expect((await call(member, 'GET', mealUrl, 200)).json<MealDetail>().items).toEqual(detail.items);
+    expect((await call(member, 'GET', `/dishes/${dish.id}/reviews`, 200)).json()).toEqual(reviews);
 
     await sendOutboxJob({ db, sender: providers.sender, templates, fields, now: now() });
     expect(providers.sender.sent).toEqual([
