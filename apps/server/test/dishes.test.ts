@@ -3,7 +3,7 @@ import { ERROR_CODES } from '@family-meal/shared';
 import type { DishDetail, DishListResponse, DishSummary, HouseholdSummary, InviteCreated, LoginResponse, UploadStatus, UploadTicket } from '@family-meal/shared';
 import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { dishes, images } from '../src/db/schema';
 import { IMAGE_RECHECK_MS, UNUSED_IMAGE_TTL_MS, deleteUnusedImages, recheckPendingImages } from '../src/dishes/images';
@@ -211,11 +211,24 @@ describe('image upload and WeChat verdicts (4.2)', () => {
     expect((await call(cook, 'GET', `/uploads/${imageId}`)).json<UploadStatus>().status).toBe('checking');
   });
 
-  it('ignores pushes whose errcode carries no verdict, and verdicts arriving twice', async () => {
+  it('warns on verified media-check errors without changing the image', async () => {
     const { cook, household } = await kitchen('errcode');
     const { imageId, traceId } = await uploadImage(cook, household);
-    expect((await pushVerdict(traceId, 'pass', { errcode: -1008 })).body).toBe('success');
+    const warn = vi.spyOn(app.log, 'warn');
+    const forged = await pushVerdict(traceId, 'pass', { errcode: -1008, query: signedQuery('other-token') });
+    expect(forged.statusCode).toBe(403);
+    expect(warn).not.toHaveBeenCalled();
+
+    const res = await pushVerdict(traceId, 'pass', { errcode: -1008 });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('success');
+    expect(warn.mock.calls).toEqual([[{ trace_id: traceId, errcode: -1008 }, 'WeChat media check callback has no verdict']]);
     expect((await call(cook, 'GET', `/uploads/${imageId}`)).json<UploadStatus>().status).toBe('checking');
+  });
+
+  it('ignores verdicts arriving twice', async () => {
+    const { cook, household } = await kitchen('duplicate-verdict');
+    const { imageId, traceId } = await uploadImage(cook, household);
     await pass(traceId);
     expect((await pushVerdict(traceId, 'risky')).statusCode).toBe(200);
     expect((await call(cook, 'GET', `/uploads/${imageId}`)).json<UploadStatus>().status).toBe('pass');

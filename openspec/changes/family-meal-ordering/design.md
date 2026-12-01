@@ -143,6 +143,7 @@ sequenceDiagram
     WX-->>S: trace_id
     WX->>S: 消息推送: trace_id 结果
     S->>S: 更新 images.check_status，重算所属修订状态
+    MP->>S: GET /uploads/:id 轮询（1/2/3/5 秒递增，上限 60 秒）直到 pass/blocked
 ```
 
 - 桶为私有；所有读取都由服务端签发 1 小时有效的 GET URL。未通过或未检测的图片只给作者签发 URL。

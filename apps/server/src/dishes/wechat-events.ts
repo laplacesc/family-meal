@@ -61,8 +61,10 @@ export function registerWechatEvents(app: FastifyInstance, { db, token, appid }:
       if (media.errcode === 0) {
         if (!media.result) throw new AppError(422, ERROR_CODES.VALIDATION_FAILED, '微信检测结果缺失');
         await applyImageVerdict(db, media.trace_id, media.result.suggest === 'pass' ? 'pass' : 'blocked');
+      } else {
+        // Non-zero errcodes carry no verdict; leave the image due for recheck.
+        request.log.warn({ trace_id: media.trace_id, errcode: media.errcode }, 'WeChat media check callback has no verdict');
       }
-      // Non-zero errcodes (e.g. -1008 download error) carry no verdict; leave the image due for recheck.
     }
     return reply.type('text/plain').send('success');
   });

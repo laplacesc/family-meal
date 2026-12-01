@@ -55,6 +55,66 @@ export async function uploadImage(filePath: string, purpose: ImagePurpose): Prom
   return api.request<UploadStatus>({ path: `/uploads/${ticket.imageId}/complete`, method: 'POST' });
 }
 
+/** Waits 1, 2, 3, then 5 seconds between polls. */
+const CHECK_POLL_DELAYS_MS = [1000, 2000, 3000, 5000];
+/** After this long without a verdict the watcher gives up and calls `onSlow`. */
+const CHECK_POLL_LIMIT_MS = 60_000;
+
+/**
+ * Polls `GET /uploads/:id` until WeChat's verdict (`pass` / `blocked`) arrives, or 60 seconds
+ * passes (`onSlow`). A failed poll is retried on the next round. Returns a function that stops the
+ * watcher; callbacks never fire after it is called.
+ */
+export function watchImageCheck(
+  imageId: string,
+  onSettled: (status: UploadStatus) => void,
+  onSlow: () => void,
+): () => void {
+  const deadline = Date.now() + CHECK_POLL_LIMIT_MS;
+  let stopped = false;
+  let attempt = 0;
+  /** 0 until the first poll is scheduled; clearing timer 0 is a no-op. */
+  let timer = 0;
+  const timeout = setTimeout(() => {
+    stop();
+    onSlow();
+  }, CHECK_POLL_LIMIT_MS);
+
+  function stop() {
+    stopped = true;
+    clearTimeout(timer);
+    clearTimeout(timeout);
+  }
+
+  const schedule = () => {
+    const delay = CHECK_POLL_DELAYS_MS[Math.min(attempt, CHECK_POLL_DELAYS_MS.length - 1)]!;
+    if (Date.now() + delay >= deadline) return;
+    attempt += 1;
+    timer = setTimeout(() => {
+      if (Date.now() < deadline) void poll();
+    }, delay);
+  };
+
+  const poll = async () => {
+    let status: UploadStatus | null = null;
+    try {
+      status = await getApp<AppGlobal>().api.request<UploadStatus>({ path: `/uploads/${imageId}` });
+    } catch {
+      // Transient failure; the next round asks again.
+    }
+    if (stopped) return;
+    if (status !== null && (status.status === 'pass' || status.status === 'blocked')) {
+      stop();
+      onSettled(status);
+      return;
+    }
+    schedule();
+  };
+
+  schedule();
+  return stop;
+}
+
 function imageFormat(src: string): Promise<string> {
   return new Promise((resolve, reject) => {
     wx.getImageInfo({

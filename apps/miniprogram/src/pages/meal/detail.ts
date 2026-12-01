@@ -1,5 +1,6 @@
-import type { MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
+import type { HouseholdSummary, MealDetail, OrderItemView, PrepList, UserProfile } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
+import type { ApiClient } from '../../services/api';
 import { errorMessage } from '../../services/format';
 import { itemStatusLabels, presentMeal } from './shared';
 import type { MealCard } from './shared';
@@ -8,10 +9,18 @@ import type { Templates } from './subscriptions';
 
 type TimePickerAction = 'claim' | 'change';
 type PrepLineView = Omit<PrepList['lines'][number], 'orders'> & { orderSummary: string };
+type PrepView = { lines: PrepLineView[] };
 
 interface ModalResult {
   confirmed: boolean;
   value: string;
+}
+
+/** What the first load resolves once; later refreshes reuse it for the page's lifetime. */
+interface PageContext {
+  household: HouseholdSummary;
+  userId: string;
+  templates: Templates;
 }
 
 /** Only pass the fields that are set: wx.showModal fails on an `undefined` field instead of ignoring it. */
@@ -32,6 +41,38 @@ function showModal(title: string, options: { placeholder?: string; editable?: bo
   });
 }
 
+function presentPrep(result: PrepList): PrepView {
+  return {
+    lines: result.lines.map(({ orders, ...line }) => ({
+      ...line,
+      orderSummary: orders.map(({ ordererNickname, note }) =>
+        `${ordererNickname ?? '家庭成员'}${note ? `（${note}）` : ''}`).join('、'),
+    })),
+  };
+}
+
+/** The meal, plus its prep list when the caller is the cook, as page data. Throws before anything is committed. */
+async function fetchMeal(api: ApiClient, mealId: string, { household, userId }: PageContext) {
+  const { items, ...meal } = await api.request<MealDetail>({ path: `/meals/${mealId}` });
+  const isCook = meal.cookId === userId;
+  const prep = isCook ? presentPrep(await api.request<PrepList>({ path: `/meals/${mealId}/prep` })) : null;
+  const { status } = meal;
+  const isInitiator = meal.initiatorId === userId;
+  return {
+    meal: presentMeal(meal, household.timezone),
+    items: items.map(item => ({ ...item, statusLabel: itemStatusLabels[item.status] })),
+    prep,
+    // Spec: members may add items while the meal waits for a cook or is open.
+    canOrder: status === 'pending_claim' || status === 'open',
+    canClaim: household.isCook && status === 'pending_claim',
+    isCook,
+    isInitiator,
+    canManage: isInitiator && status === 'pending_claim',
+    canServe: isCook && status === 'locked',
+    canCancel: isCook && (status === 'open' || status === 'locked'),
+  };
+}
+
 Page({
   data: {
     loading: true,
@@ -43,7 +84,7 @@ Page({
     userId: '',
     meal: null as null | MealCard,
     items: [] as (OrderItemView & { statusLabel: string | null })[],
-    prep: null as null | { lines: PrepLineView[] },
+    prep: null as null | PrepView,
     canOrder: false,
     canClaim: false,
     isInitiator: false,
@@ -56,69 +97,75 @@ Page({
     templates: {} as Templates,
   },
 
+  /** Set once the page's household and viewer are resolved. */
+  pageContext: null as PageContext | null,
+  /** Each load or refresh takes a fresh id; only the latest one may commit its answer or error. */
+  requestId: 0,
+
   onLoad(options) {
     this.setData({ mealId: options.id ?? '', householdId: options.householdId ?? '' });
+    return this.load();
   },
 
-  // Actions refresh through load() while still busy; only skip the re-entry triggered by returning to the page.
-  onShow() { if (!this.data.busy) void this.load(); },
+  // Returning to the page refreshes silently; actions refresh themselves while busy, and the first load is already running.
+  onShow() {
+    if (this.data.busy || this.data.loading) return;
+    return this.data.ready ? this.refresh() : this.load();
+  },
 
+  /** First load only (and its retry button): shows the full-page loading state. */
   async load() {
     const { api, households: householdCache, session } = getApp<AppGlobal>();
-    this.setData({ loading: true, ready: false, error: '', timePickerAction: null });
+    const request = ++this.requestId;
+    this.setData({ loading: true, error: '' });
     try {
-      const targetId = this.data.householdId;
-      const [households, me] = await Promise.all([householdCache.list(), api.request<UserProfile>({ path: '/me' })]);
-      if (targetId && session.householdId !== targetId) {
-        if (!households.some(household => household.id === targetId)) throw new Error('你不是该家庭的成员');
-        session.setHouseholdId(targetId);
+      let context = this.pageContext;
+      if (!context) {
+        const targetId = this.data.householdId || session.householdId;
+        const [households, me, templates] = await Promise.all([
+          householdCache.list(),
+          api.request<UserProfile>({ path: '/me' }),
+          loadTemplates(api),
+        ]);
+        const household = households.find(member => member.id === targetId);
+        if (!household) {
+          throw new Error(this.data.householdId && this.data.householdId !== session.householdId
+            ? '你不是该家庭的成员' : '请先从首页选择一个家庭');
+        }
+        context = { household, userId: me.id, templates };
+        this.pageContext = context;
       }
-      const householdId = session.householdId;
-      if (!householdId) throw new Error('请先从首页选择一个家庭');
-      const household = households.find(member => member.id === householdId);
-      if (!household) throw new Error('请先从首页选择一个家庭');
-      const mealResponse = await api.request<MealDetail>({ path: `/meals/${this.data.mealId}` });
-      const presented = presentMeal(mealResponse, household.timezone);
-      // Spec: members may add items while the meal waits for a cook or is open.
-      const canOrder = mealResponse.status === 'pending_claim' || mealResponse.status === 'open';
-      const canClaim = household.isCook && mealResponse.status === 'pending_claim';
-      const isCook = mealResponse.cookId === me.id;
-      const isInitiator = mealResponse.initiatorId === me.id;
-      const canManage = isInitiator && mealResponse.status === 'pending_claim';
-      const canServe = isCook && mealResponse.status === 'locked';
-      const canCancel = isCook && (mealResponse.status === 'open' || mealResponse.status === 'locked');
-      const items = mealResponse.items.map(item => ({
-        ...item,
-        statusLabel: itemStatusLabels[item.status],
-      }));
-      const requests: Promise<unknown>[] = [loadTemplates(api)];
-      let prep: { lines: PrepLineView[] } | null = null;
-      if (isCook) {
-        requests.push(
-          api.request<PrepList>({ path: `/meals/${this.data.mealId}/prep` })
-            .then(result => {
-              prep = {
-                lines: result.lines.map(({ orders, ...line }) => ({
-                  ...line,
-                  orderSummary: orders.map(({ ordererNickname, note }) =>
-                    `${ordererNickname ?? '家庭成员'}${note ? `（${note}）` : ''}`).join('、'),
-                })),
-              };
-            }),
-        );
-      }
-      const results = await Promise.all(requests);
-      const templates = results[0] as Templates;
-      this.setData({
-        meal: presented, items, prep,
-        householdId, userId: me.id,
-        canOrder, canClaim, isCook, isInitiator, canManage, canServe, canCancel, templates,
-        ready: true,
-      });
+      const householdId = context.household.id;
+      if (session.householdId !== householdId) session.setHouseholdId(householdId);
+      const fetched = await fetchMeal(api, this.data.mealId, context);
+      if (request !== this.requestId) return;
+      this.setData({ ...fetched, householdId, userId: context.userId, templates: context.templates, ready: true });
     } catch (error) {
-      this.setData({ error: errorMessage(error, '餐次读取失败，请重试') });
+      if (request === this.requestId) this.setData({ error: errorMessage(error, '餐次读取失败，请重试') });
     } finally {
-      this.setData({ loading: false });
+      if (request === this.requestId) this.setData({ loading: false });
+    }
+  },
+
+  /**
+   * Re-reads only the meal (and the cook's prep list); the households, `/me` and templates from the first load are reused
+   * and `loading`/`ready` never change. A failure keeps what is on screen and shows the error.
+   */
+  async refresh() {
+    const context = this.pageContext;
+    if (!context) return;
+    const { api, session } = getApp<AppGlobal>();
+    const request = ++this.requestId;
+    try {
+      if (session.householdId !== context.household.id) session.setHouseholdId(context.household.id);
+      const fetched = await fetchMeal(api, this.data.mealId, context);
+      if (request !== this.requestId) return;
+      const { timePickerAction } = this.data;
+      // An open time picker survives the refresh unless the meal changed under it and its button is gone.
+      const pickerGone = timePickerAction === 'claim' ? !fetched.canClaim : timePickerAction === 'change' ? !fetched.canCancel : false;
+      this.setData({ ...fetched, error: '', ...(pickerGone ? { timePickerAction: null } : {}) });
+    } catch (error) {
+      if (request === this.requestId) this.setData({ error: errorMessage(error, '餐次刷新失败，请重试') });
     }
   },
 
@@ -146,7 +193,7 @@ Page({
         await api.request<OrderItemView>({ path: `/meals/${mealId}/items/${id}/withdraw`, method: 'POST' });
       }
       getApp<AppGlobal>().changes.touch('meals');
-      await this.load();
+      await this.refresh();
     } catch (error) {
       const message = errorMessage(error, '操作失败，请重试');
       if (message !== '已取消') this.setData({ error: message });
@@ -172,7 +219,7 @@ Page({
         await api.request({ path: `/meals/${mealId}/${action}`, method: 'POST' });
       }
       getApp<AppGlobal>().changes.touch('meals');
-      await this.load();
+      await this.refresh();
     } catch (error) {
       const message = errorMessage(error, '操作失败，请重试');
       if (message !== '已取消') this.setData({ error: message });
@@ -195,7 +242,8 @@ Page({
         await api.request({ path: `/meals/${mealId}/time`, method: 'PUT', data });
       }
       getApp<AppGlobal>().changes.touch('meals');
-      await this.load();
+      this.setData({ timePickerAction: null });
+      await this.refresh();
     } catch (error) {
       this.setData({ error: errorMessage(error, timePickerAction === 'claim' ? '认领失败，请重试' : '修改失败，请重试') });
     } finally {

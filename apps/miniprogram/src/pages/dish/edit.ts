@@ -1,4 +1,4 @@
-import type { DishContent, DishDetail, DishImage } from '@family-meal/shared';
+import type { DishContent, DishDetail, DishImage, UploadStatus } from '@family-meal/shared';
 import {
   DISH_DESCRIPTION_MAX,
   DISH_INGREDIENTS_MAX,
@@ -8,7 +8,7 @@ import {
 } from '@family-meal/shared/constants';
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
-import { chooseImages, uploadImage } from './upload';
+import { chooseImages, uploadImage, watchImageCheck } from './upload';
 
 type ImageState = 'uploading' | 'checking' | 'pass' | 'blocked';
 
@@ -44,6 +44,10 @@ function key(): string {
 }
 
 Page({
+  /** Stops for the verdict polls in flight, keyed by gallery image key or step row key. */
+  checks: new Map<string, () => void>(),
+  unloaded: false,
+
   data: {
     loading: true,
     ready: false,
@@ -65,12 +69,43 @@ Page({
   },
 
   onLoad(options: Record<string, string | undefined>) {
+    this.checks = new Map();
+    this.unloaded = false;
     const id = options.id?.trim() ?? '';
     if (id) {
       this.setData({ id, editing: true });
       wx.setNavigationBarTitle({ title: '编辑菜品' });
     }
     void this.load();
+  },
+
+  onUnload() {
+    this.unloaded = true;
+    this.checks.forEach((stop) => stop());
+    this.checks.clear();
+  },
+
+  /** Polls until the image's verdict arrives; `apply` is skipped once the slot is cleared or the page unloads. */
+  watchCheck(slotKey: string, imageId: string, apply: (status: UploadStatus) => void) {
+    this.stopCheck(slotKey);
+    if (this.unloaded) return;
+    const stop = watchImageCheck(
+      imageId,
+      (status) => {
+        this.checks.delete(slotKey);
+        apply(status);
+      },
+      () => {
+        this.checks.delete(slotKey);
+        wx.showToast({ title: '检测较慢，保存后通过即自动发布', icon: 'none' });
+      },
+    );
+    this.checks.set(slotKey, stop);
+  },
+
+  stopCheck(slotKey: string) {
+    this.checks.get(slotKey)?.();
+    this.checks.delete(slotKey);
   },
 
   onRetry() {
@@ -144,6 +179,7 @@ Page({
     if (room <= 0) return;
     try {
       const files = await chooseImages(room);
+      if (this.unloaded) return;
       const additions = files.map((file) => ({ key: key(), imageId: null, state: 'uploading', url: file }) as DraftImage);
       if (additions.length === 0) return;
       this.setData({ gallery: [...this.data.gallery, ...additions] });
@@ -159,23 +195,31 @@ Page({
     if (!draft || draft.url === null) return;
     try {
       const status = await uploadImage(draft.url, 'dish');
-      this.setData({
-        gallery: this.data.gallery.map((image) =>
-          image.key === imageKey
-            ? { ...image, imageId: status.imageId, state: status.status, url: status.url }
-            : image,
-        ),
-      });
+      if (!this.applyGalleryStatus(imageKey, status) || status.status !== 'checking') return;
+      this.watchCheck(imageKey, status.imageId, (verdict) => this.applyGalleryStatus(imageKey, verdict));
     } catch (error) {
+      if (this.unloaded || !this.data.gallery.some((image) => image.key === imageKey)) return;
       this.setData({ gallery: this.data.gallery.filter((image) => image.key !== imageKey) });
       this.refreshCounts();
       wx.showToast({ title: errorMessage(error), icon: 'none' });
     }
   },
 
+  /** Returns false when the image was removed meanwhile, so nothing was applied. */
+  applyGalleryStatus(imageKey: string, status: UploadStatus): boolean {
+    if (this.unloaded || !this.data.gallery.some((image) => image.key === imageKey)) return false;
+    this.setData({
+      gallery: this.data.gallery.map((image) =>
+        image.key === imageKey ? { ...image, imageId: status.imageId, state: status.status, url: status.url } : image,
+      ),
+    });
+    return true;
+  },
+
   onRemoveImage(event: TapEvent) {
     const imageKey = event.currentTarget.dataset.key;
     if (!imageKey) return;
+    this.stopCheck(imageKey);
     this.setData({ gallery: this.data.gallery.filter((image) => image.key !== imageKey) });
     this.refreshCounts();
   },
@@ -237,6 +281,7 @@ Page({
   onRemoveStep(event: TapEvent) {
     const rowKey = event.currentTarget.dataset.key;
     if (!rowKey) return;
+    this.stopCheck(rowKey);
     this.setData({ steps: this.data.steps.filter((row) => row.key !== rowKey) });
     this.refreshCounts();
   },
@@ -255,27 +300,32 @@ Page({
   },
 
   async chooseStepImage(rowKey: string) {
+    let file: string | undefined;
     try {
-      const files = await chooseImages(1);
-      const file = files[0];
-      if (!file) return;
+      const chosen = (await chooseImages(1))[0];
+      file = chosen;
+      if (!chosen || this.unloaded || !this.data.steps.some((row) => row.key === rowKey && row.imageState === 'none')) return;
       this.setData({
         steps: this.data.steps.map((row) =>
-          row.key === rowKey ? { ...row, imageId: null, imageState: 'uploading', imageUrl: file } : row,
+          row.key === rowKey ? { ...row, imageId: null, imageState: 'uploading', imageUrl: chosen } : row,
         ),
       });
-      const status = await uploadImage(file, 'dish');
-      this.setData({
-        steps: this.data.steps.map((row) =>
-          row.key === rowKey
-            ? { ...row, imageId: status.imageId, imageState: status.status, imageUrl: status.url }
-            : row,
-        ),
+      const status = await uploadImage(chosen, 'dish');
+      // The row may have been removed, or its image removed or replaced, while this upload ran.
+      const row = this.data.steps.find((step) => step.key === rowKey);
+      if (this.unloaded || row?.imageState !== 'uploading' || row.imageUrl !== chosen) return;
+      this.applyStepStatus(rowKey, status);
+      if (status.status !== 'checking') return;
+      this.watchCheck(rowKey, status.imageId, (verdict) => {
+        if (this.data.steps.some((step) => step.key === rowKey && step.imageId === verdict.imageId)) {
+          this.applyStepStatus(rowKey, verdict);
+        }
       });
     } catch (error) {
+      if (this.unloaded) return;
       this.setData({
         steps: this.data.steps.map((row) =>
-          row.key === rowKey && row.imageState === 'uploading'
+          row.key === rowKey && row.imageState === 'uploading' && row.imageUrl === file
             ? { ...row, imageId: null, imageState: 'none', imageUrl: null }
             : row,
         ),
@@ -284,9 +334,20 @@ Page({
     }
   },
 
+  applyStepStatus(rowKey: string, status: UploadStatus) {
+    this.setData({
+      steps: this.data.steps.map((row) =>
+        row.key === rowKey
+          ? { ...row, imageId: status.imageId, imageState: status.status, imageUrl: status.url }
+          : row,
+      ),
+    });
+  },
+
   onRemoveStepImage(event: TapEvent) {
     const rowKey = event.currentTarget.dataset.key;
     if (!rowKey) return;
+    this.stopCheck(rowKey);
     this.setData({
       steps: this.data.steps.map((row) =>
         row.key === rowKey ? { ...row, imageId: null, imageState: 'none', imageUrl: null } : row,

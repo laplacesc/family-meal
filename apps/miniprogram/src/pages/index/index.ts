@@ -3,11 +3,12 @@ import type {
   HouseholdSummary,
   HouseholdMember,
   InvitePreview,
+  UploadStatus,
   UserProfile,
 } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 import { errorMessage } from '../../services/format';
-import { uploadImage } from '../dish/upload';
+import { uploadImage, watchImageCheck } from '../dish/upload';
 import { daysTogether, presentHome, type HomeSummary } from './summary';
 
 const app = () => getApp<AppGlobal>();
@@ -40,6 +41,8 @@ interface PageData {
   error: string;
   profile: UserProfile | null;
   avatarPath: string;
+  /** Shown under the avatar while its verdict is pending or after it is blocked; '' when nothing to say. */
+  avatarCheck: '' | 'checking' | 'blocked';
   nicknameDraft: string;
   householdName: string;
   households: HouseholdSummary[];
@@ -66,6 +69,9 @@ interface PageData {
 Page({
   /** Bumped by every summary load; an answer commits only if no later load has started since. */
   summaryRequest: 0,
+  /** Stops the avatar verdict poll; null when none runs. */
+  stopAvatarCheck: null as (() => void) | null,
+  unloaded: false,
 
   data: {
     loading: true,
@@ -74,6 +80,7 @@ Page({
     error: '',
     profile: null,
     avatarPath: '',
+    avatarCheck: '',
     nicknameDraft: '',
     householdName: '',
     households: [],
@@ -95,7 +102,14 @@ Page({
   } as PageData,
 
   onLoad() {
+    this.unloaded = false;
     void this.loadAll();
+  },
+
+  onUnload() {
+    this.unloaded = true;
+    this.stopAvatarCheck?.();
+    this.stopAvatarCheck = null;
   },
 
   onShow() {
@@ -236,28 +250,52 @@ Page({
   async saveProfile(patch: { nickname?: string; avatarPath?: string }) {
     this.setData({ savingProfile: true, error: '' });
     try {
-      let avatarImageId: string | undefined;
-      if (patch.avatarPath !== undefined) {
-        const completed = await uploadImage(patch.avatarPath, 'avatar');
-        avatarImageId = completed.imageId;
-      }
+      const uploaded = patch.avatarPath === undefined ? undefined : await uploadImage(patch.avatarPath, 'avatar');
+      if (this.unloaded) return;
       const nickname = patch.nickname ?? (this.data.profile?.nickname ?? undefined);
       const body: Record<string, unknown> = {};
       if (nickname !== undefined && nickname !== '') body.nickname = nickname;
-      if (avatarImageId !== undefined) body.avatarImageId = avatarImageId;
+      if (uploaded !== undefined) body.avatarImageId = uploaded.imageId;
       const profile = await app().api.request<UserProfile>({ path: '/me', method: 'PUT', data: body });
+      if (this.unloaded) return;
       this.setData({
         profile,
         selfId: profile.id,
         nicknameDraft: profile.nickname ?? '',
         avatarPath: profile.avatarUrl ?? '',
       });
+      if (uploaded !== undefined) this.watchAvatar(uploaded);
     } catch (error) {
-      // A blocked avatar keeps the previous (safe) one, so fall back to it in the UI too.
+      if (this.unloaded) return;
+      // Restore the last saved avatar when upload or profile update fails.
       this.setData({ avatarPath: this.data.profile?.avatarUrl ?? '', error: errorMessage(error) });
     } finally {
-      this.setData({ savingProfile: false });
+      if (!this.unloaded) this.setData({ savingProfile: false });
     }
+  },
+
+  /** Shows the new avatar's check state and, while it is pending, polls until the verdict arrives. */
+  watchAvatar(uploaded: UploadStatus) {
+    this.stopAvatarCheck?.();
+    this.stopAvatarCheck = null;
+    this.setData({ avatarCheck: uploaded.status === 'checking' || uploaded.status === 'blocked' ? uploaded.status : '' });
+    if (uploaded.status !== 'checking') return;
+    this.stopAvatarCheck = watchImageCheck(
+      uploaded.imageId,
+      (status) => {
+        this.stopAvatarCheck = null;
+        const profile = this.data.profile;
+        this.setData({
+          avatarPath: status.url ?? '',
+          avatarCheck: status.status === 'blocked' ? 'blocked' : '',
+          ...(profile && { profile: { ...profile, avatarUrl: status.url } }),
+        });
+      },
+      () => {
+        this.stopAvatarCheck = null;
+        wx.showToast({ title: '检测较慢，保存后通过即自动发布', icon: 'none' });
+      },
+    );
   },
 
   // ── household ─────────────────────────────────────────────────────────────

@@ -177,6 +177,7 @@ module.exports.initial = function (name) { return name ? name.substring(0, 1) : 
         <view class="profile-fields">
           <view class="muted field-label">我的昵称</view>
           <input class="input nickname" type="nickname" value="{{nicknameDraft}}" placeholder="设置昵称，家人才能认出你" maxlength="20" bindinput="onNicknameInput" />
+          <view wx:if="{{avatarCheck}}" class="muted field-label" aria-role="status">{{avatarCheck === 'checking' ? '头像检测中…' : '头像未通过检测，家人看到的是默认头像'}}</view>
         </view>
       </view>
       <view class="profile-save">
