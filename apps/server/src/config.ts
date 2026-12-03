@@ -3,12 +3,14 @@ import { parseTemplateFields } from './notifications/template-fields';
 
 const required = z.string().trim().min(1);
 const configSchema = z.object({
-  HOST: required.default('127.0.0.1'),
+  // Cloud Run reaches the container on its own network interface; local `.env` sets 127.0.0.1.
+  HOST: required.default('0.0.0.0'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  DATABASE_URL: z.url({ protocol: /^mysql$/ }),
   WECHAT_APP_ID: required,
   WECHAT_APP_SECRET: required,
-  WECHAT_EVENTS_TOKEN: required,
+  // Only for message push to a public URL; Cloud Run's internal push carries no signature (design D10).
+  WECHAT_EVENTS_TOKEN: required.optional(),
   COS_BUCKET: required.regex(/^[a-z0-9-]+-\d+$/),
   COS_REGION: required.regex(/^[a-z0-9-]+$/),
   COS_SECRET_ID: required,

@@ -1,6 +1,8 @@
 import type { LoginResponse } from '@family-meal/shared';
+import type { ApiTarget } from './base-url';
 import type { SessionStore } from './session';
 
+/** Also the most callContainer accepts; it ignores a longer `timeout`. */
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /** `wx.request` has no PATCH. */
@@ -32,10 +34,23 @@ export interface WxLoginOptions {
   fail(err: WxFailure): void;
 }
 
+export interface WxContainerOptions {
+  config: { env: string };
+  path: string;
+  method: RequestMethod;
+  data?: RequestData;
+  header: Record<string, string>;
+  timeout: number;
+  success(res: WxResponse): void;
+  fail(err: WxFailure & { errCode?: number }): void;
+}
+
 /** The `wx` network surface the client drives; the real `wx` satisfies it, tests inject a fake. */
 export interface WxNetwork {
   request(options: WxRequestOptions): unknown;
   login(options: WxLoginOptions): unknown;
+  /** `wx.cloud.callContainer`, present once `wx.cloud.init()` has run. */
+  callContainer?(options: WxContainerOptions): unknown;
 }
 
 export interface ApiRequest {
@@ -60,8 +75,8 @@ export interface ApiClient {
 export interface ApiClientOptions {
   wx: WxNetwork;
   session: SessionStore;
-  /** Read per request, so a missing or rejected base URL fails requests instead of app launch. */
-  baseUrl: () => string;
+  /** Read per request, so a missing or rejected target fails requests instead of app launch. */
+  target: () => ApiTarget;
 }
 
 /** Non-2xx response, carrying the shared `{error: {code, message}}` body when the server sent one. */
@@ -78,26 +93,53 @@ export class ApiError extends Error {
   }
 }
 
-/** `wx.request` / `wx.login` failed without an HTTP response (offline, timeout, domain not allowed). */
+/** The request failed without an HTTP response (offline, timeout, domain not allowed, container unreachable). */
 export class NetworkError extends Error {
   override readonly name = 'NetworkError';
 }
 
-export function createApiClient({ wx, session, baseUrl }: ApiClientOptions): ApiClient {
+/** callContainer errCodes worth naming to the user; any other failure keeps WeChat's errMsg. */
+const CONTAINER_ERRORS: Record<number, string> = {
+  102002: '服务启动中，请稍后重试',
+};
+
+export function createApiClient({ wx, session, target }: ApiClientOptions): ApiClient {
   let pendingLogin: Promise<void> | null = null;
 
-  function send(url: string, req: ApiRequest, header: Record<string, string>): Promise<WxResponse> {
+  function send(req: ApiRequest, header: Record<string, string>): Promise<WxResponse> {
+    const to = target();
+    const method = req.method ?? 'GET';
     // Executor form on purpose: Promise.withResolvers is ES2024, newer than the ES2022 lib and WeChat's JS engines.
     return new Promise((resolve, reject) => {
-      wx.request({
-        url,
-        method: req.method ?? 'GET',
+      if (to.kind === 'url') {
+        wx.request({
+          url: to.baseUrl + req.path,
+          method,
+          data: req.data,
+          header,
+          timeout: REQUEST_TIMEOUT_MS,
+          redirect: 'manual',
+          success: resolve,
+          fail: (err) => reject(new NetworkError(err.errMsg)),
+        });
+        return;
+      }
+      if (!wx.callContainer) {
+        reject(new NetworkError('当前微信版本过低，请升级后重试'));
+        return;
+      }
+      wx.callContainer({
+        config: { env: to.env },
+        path: req.path,
+        method,
         data: req.data,
-        header,
+        header: { ...header, 'X-WX-SERVICE': to.service },
         timeout: REQUEST_TIMEOUT_MS,
-        redirect: 'manual',
         success: resolve,
-        fail: (err) => reject(new NetworkError(err.errMsg)),
+        fail: (err) => {
+          const known = err.errCode === undefined ? undefined : CONTAINER_ERRORS[err.errCode];
+          reject(new NetworkError(known ?? err.errMsg));
+        },
       });
     });
   }
@@ -112,10 +154,10 @@ export function createApiClient({ wx, session, baseUrl }: ApiClientOptions): Api
   }
 
   async function exchangeCode(): Promise<void> {
-    const path = '/auth/login';
-    const url = baseUrl() + path;
+    // A missing or invalid target fails here, before asking WeChat for a login code.
+    target();
     const code = await wxLoginCode();
-    const res = await send(url, { path, method: 'POST', data: { code } }, {});
+    const res = await send({ path: '/auth/login', method: 'POST', data: { code } }, {});
     const token = (unwrap(res) as Partial<LoginResponse> | null | undefined)?.token;
     if (typeof token !== 'string' || token === '') {
       throw new ApiError(res.statusCode, null, '登录响应缺少 token');
@@ -146,9 +188,10 @@ export function createApiClient({ wx, session, baseUrl }: ApiClientOptions): Api
     if (!req.path.startsWith('/')) {
       throw new Error(`请求路径必须以 / 开头：${req.path}`);
     }
-    const url = baseUrl() + req.path;
+    // A missing or invalid target fails here, before any wx.login.
+    target();
     if (req.auth === false) {
-      return unwrap(await send(url, req, {})) as T;
+      return unwrap(await send(req, {})) as T;
     }
     // The replay targets the household the caller started with, even if the user switches meanwhile.
     const householdId = session.householdId;
@@ -156,12 +199,12 @@ export function createApiClient({ wx, session, baseUrl }: ApiClientOptions): Api
       await login();
     }
     const sentToken = session.token;
-    const first = await send(url, req, authHeader(sentToken, householdId));
+    const first = await send(req, authHeader(sentToken, householdId));
     if (first.statusCode !== 401) {
       return unwrap(first) as T;
     }
     await renewSession(sentToken);
-    return unwrap(await send(url, req, authHeader(session.token, householdId))) as T;
+    return unwrap(await send(req, authHeader(session.token, householdId))) as T;
   }
 
   return { request, login };

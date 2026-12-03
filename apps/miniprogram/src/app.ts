@@ -1,8 +1,9 @@
-import { createApiClient, type ApiClient } from './services/api';
-import { resolveApiBaseUrl } from './services/base-url';
+import { createApiClient, type ApiClient, type WxNetwork } from './services/api';
+import { resolveApiTarget } from './services/base-url';
 import { ChangeTracker } from './services/changes';
 import { HouseholdCache } from './services/households';
 import { SessionStore } from './services/session';
+import { wakeServer } from './services/wake';
 
 /**
  * State shared by every page, read with `getApp<AppGlobal>()`.
@@ -15,15 +16,31 @@ export interface AppGlobal {
   changes: ChangeTracker;
 }
 
-const session = new SessionStore(wx);
-const api = createApiClient({
-  wx,
-  session,
-  baseUrl: () =>
-    resolveApiBaseUrl(wx.getAccountInfoSync().miniProgram.envVersion, {
-      apiBaseUrl: __MP_API_BASE_URL__,
-      devApiBaseUrl: __MP_DEV_API_BASE_URL__,
-    }),
-});
+const target = () =>
+  resolveApiTarget(wx.getAccountInfoSync().miniProgram.envVersion, {
+    cloudEnv: __MP_CLOUD_ENV__,
+    cloudService: __MP_CLOUD_SERVICE__,
+    devApiBaseUrl: __MP_DEV_API_BASE_URL__,
+  });
 
-App<AppGlobal>({ session, api, households: new HouseholdCache(api, session), changes: new ChangeTracker(session) });
+// Before any callContainer: the base library needs it once. `wx.cloud` is missing below base library 2.2.3.
+if (wx.cloud) wx.cloud.init();
+
+const network: WxNetwork = {
+  request: options => wx.request(options),
+  login: options => wx.login(options),
+  callContainer: wx.cloud ? options => wx.cloud.callContainer(options) : undefined,
+};
+
+const session = new SessionStore(wx);
+const api = createApiClient({ wx: network, session, target });
+
+App<AppGlobal>({
+  session,
+  api,
+  households: new HouseholdCache(api, session),
+  changes: new ChangeTracker(session),
+  onLaunch() {
+    void wakeServer(api);
+  },
+});

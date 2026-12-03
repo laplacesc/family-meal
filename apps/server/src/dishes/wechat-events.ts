@@ -15,6 +15,7 @@ const signatureQuery = z.object({
 });
 
 const eventEnvelope = z.object({ MsgType: z.string(), Event: z.string().optional() });
+const containerPathCheck = z.object({ action: z.literal('CheckContainerPath') });
 // https://developers.weixin.qq.com/miniprogram/dev/server/API/sec-center/sec-check/api_mediacheckasync
 const mediaVerdict = z.object({
   appid: z.string().min(1),
@@ -29,17 +30,22 @@ const mediaVerdict = z.object({
 
 interface EventsDeps {
   db: Database;
-  token: string;
+  /** Message push Token for pushes to a public URL; without it, only Cloud Run's internal pushes are accepted. */
+  token?: string;
   appid?: string;
 }
 
-/** Configure WeChat message push as JSON, plaintext mode. GET verifies the URL, POST receives events. */
+/**
+ * WeChat message push, JSON in plaintext mode. On WeChat Cloud Run the push arrives over the internal link with an
+ * `x-wx-source` header and no signature (design D10); with the service closed to the internet nothing else can carry
+ * that header. A push to a public URL is verified with the Token instead: GET verifies the URL, POST receives events.
+ */
 export function registerWechatEvents(app: FastifyInstance, { db, token, appid }: EventsDeps) {
-  if (!token) throw new Error('WeChat events token is required');
+  const forbidden = () => new AppError(403, ERROR_CODES.FORBIDDEN, '微信消息验签失败');
 
   function verifySignature(query: unknown) {
+    if (!token) throw forbidden();
     const parsed = signatureQuery.safeParse(query);
-    const forbidden = () => new AppError(403, ERROR_CODES.FORBIDDEN, '微信消息验签失败');
     if (!parsed.success || parsed.data.encrypt_type !== undefined || parsed.data.msg_signature !== undefined) throw forbidden();
     const { signature, timestamp, nonce } = parsed.data;
     const digest = createHash('sha1').update([token, timestamp, nonce].sort().join('')).digest();
@@ -53,7 +59,9 @@ export function registerWechatEvents(app: FastifyInstance, { db, token, appid }:
   });
 
   app.post('/wechat/events', async (request, reply) => {
-    verifySignature(request.query);
+    if (typeof request.headers['x-wx-source'] !== 'string') verifySignature(request.query);
+    // Cloud Run checks the path when the push is configured; it only needs a 200.
+    if (containerPathCheck.safeParse(request.body).success) return reply.type('text/plain').send('success');
     const event = eventEnvelope.safeParse(request.body);
     if (event.success && event.data.MsgType === 'event' && event.data.Event === 'wxa_media_check') {
       const media = mediaVerdict.parse(request.body);

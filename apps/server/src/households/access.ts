@@ -95,6 +95,6 @@ export function buildAccess(db: Database, now: () => Date): Access {
 
 /** Scheduler job: drop sessions that can no longer authenticate. */
 export async function deleteExpiredSessions(db: Database, at: Date): Promise<number> {
-  const removed = await db.delete(sessions).where(lte(sessions.expiresAt, at)).returning({ tokenHash: sessions.tokenHash });
-  return removed.length;
+  const [result] = await db.delete(sessions).where(lte(sessions.expiresAt, at));
+  return result.affectedRows;
 }

@@ -1,10 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import {
   ERROR_CODES, HOME_LIST_LIMIT, HOME_REJECTED_WINDOW_DAYS, MEAL_DEFAULT_TIMES, addOrderItemBodySchema, cancelMealBodySchema,
   changeMealTimeBodySchema, claimMealBodySchema, initiateMealBodySchema, mealListQuerySchema, rejectOrderItemBodySchema,
 } from '@family-meal/shared';
-import type { HomeSummaryResponse, MealListResponse, MealStatus, PrepLine, PrepList } from '@family-meal/shared';
-import { and, asc, count, countDistinct, desc, eq, gt, gte, inArray, isNotNull, lte, ne, notInArray, sql } from 'drizzle-orm';
+import type { HomeSummaryResponse, MealListResponse, MealStatus, MealView, PrepLine, PrepList } from '@family-meal/shared';
+import { and, asc, count, countDistinct, desc, eq, gt, gte, inArray, isNotNull, lte, ne, notInArray } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { isDuplicateKey } from '../db/errors';
+import { flagNotifications } from '../scheduler/routes';
 import { z } from 'zod';
 import type { Database } from '../db/client';
 import { users } from '../db/schema';
@@ -15,18 +18,20 @@ import type { Access } from '../households/access';
 import { lockOpenHousehold } from '../households/locking';
 import type { Tx } from '../households/locking';
 import { requireCleanText } from '../households/moderation';
-import { after, decodeCursor, descendingKeys, encodeCursor, withCursor } from '../pagination';
+import { after, decodeCursor, descendingKeys, encodeCursor } from '../pagination';
 import type { SortKey } from '../pagination';
 import type { ObjectStorage } from '../providers/cos';
 import type { ContentChecker } from '../providers/wechat';
+import { hasEnqueued } from '../notifications/outbox';
 import { notifyMeal, ordererIds } from './notifications';
 import {
-  ACTIVE_MEAL_STATUSES, COOKING_STATUSES, DECIDABLE_ITEM_STATUSES, itemKey, lockMealHousehold,
+  COOKING_STATUSES, DECIDABLE_ITEM_STATUSES, isActiveNow, isHistoryNow, itemKey, lockMealHousehold,
   mealConflict, mealItemsKey, mealKey, moveItems, readMealView, requireFuture, requireMealCook,
-  resolveMealTime, selectItems, selectMeal, selectMealViews, viewMeal, voidItems,
+  selectItems, selectMeal, selectMealViews, viewMeal, voidItems,
 } from './queries';
 import type { MealRow } from './queries';
 import { meals, orderItems } from './schema';
+import { resolveMealTime } from './time';
 
 export { hasActiveMeals } from './queries';
 
@@ -40,21 +45,22 @@ function uuidParam(request: FastifyRequest, key: string): string {
   return result.data.toLowerCase();
 }
 
+/** Applies `values` only while the meal still has the status the caller read; the conditional UPDATE is the concurrency guard. */
 async function updateMeal(tx: Tx, meal: MealRow, values: Partial<MealRow>) {
-  const [updated] = await tx.update(meals).set(values).where(and(
+  const [result] = await tx.update(meals).set(values).where(and(
     mealKey(meal.householdId, meal.id), eq(meals.status, meal.status),
-  )).returning();
-  if (!updated) throw mealConflict();
-  return updated;
+  ));
+  if (result.affectedRows === 0) throw mealConflict();
+  return selectMeal(tx, meal.householdId, meal.id);
 }
 
 async function claim(tx: Tx, meal: MealRow, cookId: string, time: string | undefined, timezone: string, at: Date) {
   if (meal.status !== 'pending_claim' || meal.expectedAt <= at) throw mealConflict();
-  const expectedAt = time === undefined ? meal.expectedAt : await resolveMealTime(tx, meal.date, time, timezone);
+  const expectedAt = time === undefined ? meal.expectedAt : resolveMealTime(meal.date, time, timezone);
   requireFuture(expectedAt, at);
   const updated = await updateMeal(tx, meal, { status: 'open', cookId, expectedAt });
   await notifyMeal(tx, updated, 'meal_claimed', cookId, [meal.initiatorId]);
-  return readMealView(tx, meal.householdId, meal.id);
+  return readMealView(tx, meal.householdId, meal.id, at);
 }
 
 async function expireMeal(tx: Tx, meal: MealRow) {
@@ -96,13 +102,19 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
     return item;
   }
 
-  const writeMeal = <T>(request: FastifyRequest, cookRequired: boolean,
+  const writeMeal = async <T>(request: FastifyRequest, cookRequired: boolean,
     run: (tx: Tx, meal: MealRow, timezone: string) => Promise<T>) => {
     const id = uuidParam(request, 'id');
-    return db.transaction(async tx => {
+    let enqueued = false;
+    const result = await db.transaction(async tx => {
       const household = await lockMealHousehold(tx, request.household.householdId, request.user.id, cookRequired);
-      return run(tx, await selectMeal(tx, household.id, id), household.timezone);
+      const value = await run(tx, await selectMeal(tx, household.id, id), household.timezone);
+      enqueued = hasEnqueued(tx);
+      return value;
     });
+    // Committed: whatever the transaction queued is sent once the response is out.
+    if (enqueued) flagNotifications(request);
+    return result;
   };
   const asCook = <T>(request: FastifyRequest, statuses: readonly MealStatus[],
     run: (tx: Tx, meal: MealRow, timezone: string) => Promise<T>) =>
@@ -117,10 +129,19 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
       const { date, slot, time } = initiateMealBodySchema.parse(request.body);
       const { id: userId } = request.user;
       const { householdId } = request.household;
+      let enqueued = false;
       const result = await db.transaction(async tx => {
+        const outcome = await initiateIn(tx);
+        enqueued = hasEnqueued(tx);
+        return outcome;
+      });
+      if (enqueued) flagNotifications(request);
+      return reply.code(result.created ? 201 : 200).send(result.view);
+
+      async function initiateIn(tx: Tx): Promise<{ created: boolean; view: MealView }> {
         const { timezone } = await lockMealHousehold(tx, householdId, userId, open);
         const at = now();
-        const expectedAt = await resolveMealTime(tx, date, time ?? MEAL_DEFAULT_TIMES[slot], timezone);
+        const expectedAt = resolveMealTime(date, time ?? MEAL_DEFAULT_TIMES[slot], timezone);
         const key = and(eq(meals.householdId, householdId), eq(meals.date, date), eq(meals.slot, slot));
         const [overdue] = await tx.select().from(meals)
           .where(and(key, eq(meals.status, 'pending_claim'), lte(meals.expectedAt, at)));
@@ -134,50 +155,58 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
           if (existing) {
             const view = open && existing.status === 'pending_claim'
               ? await claim(tx, existing, userId, undefined, timezone, at)
-              : await readMealView(tx, householdId, existing.id);
+              : await readMealView(tx, householdId, existing.id, at);
             return { created: false, view };
           }
           requireFuture(expectedAt, at);
         }
-        const [created] = await tx.insert(meals).values({
-          householdId, date, slot, expectedAt, initiatorId: userId,
-          status: open ? 'open' : 'pending_claim', cookId: open ? userId : null,
-        }).onConflictDoNothing({
-          target: [meals.householdId, meals.date, meals.slot],
-          where: sql`"status" not in ('cancelled', 'expired')`,
-        }).returning({ id: meals.id });
-        if (created) return { created: true, view: await readMealView(tx, householdId, created.id) };
+        const id = randomUUID();
+        try {
+          await tx.insert(meals).values({
+            id, householdId, date, slot, expectedAt, initiatorId: userId,
+            status: open ? 'open' : 'pending_claim', cookId: open ? userId : null,
+          });
+          return { created: true, view: await readMealView(tx, householdId, id, at) };
+        } catch (error) {
+          // Someone holds the slot already: merge onto that meal below. MySQL keeps the transaction alive after a duplicate key.
+          if (!isDuplicateKey(error, 'meals_active_per_slot')) throw error;
+        }
         const [existing] = await tx.select().from(meals).where(and(key, notInArray(meals.status, CLOSED_SLOT_STATUSES)));
         if (!existing) throw mealConflict();
         const view = open && existing.status === 'pending_claim'
           ? await claim(tx, existing, userId, time, timezone, at)
-          : await readMealView(tx, householdId, existing.id);
+          : await readMealView(tx, householdId, existing.id, at);
         return { created: false, view };
-      });
-      return reply.code(result.created ? 201 : 200).send(result.view);
+      }
     });
   }
 
   /** Only history is paged: upcoming meals are few and all of them belong on the first page. */
-  const historyKeys: SortKey[] = [[meals.expectedAt, 'timestamptz'], [meals.id, 'uuid']];
+  const historyKeys: SortKey[] = [[meals.expectedAt, 'datetime'], [meals.id, 'uuid']];
   app.get('/meals', secured, async request => {
     const { householdId } = request.household;
     const { cursor, limit } = mealListQuerySchema.parse(request.query);
+    const at = now();
+    // A pending meal past its time is history even before the tick has written `expired` (design D8).
     const upcoming = cursor
       ? []
-      : await selectMealViews(db, householdId, inArray(meals.status, ACTIVE_MEAL_STATUSES), [asc(meals.expectedAt), asc(meals.id)]);
-    const history = await withCursor(() => selectMealViews(
+      : await selectMealViews(db, householdId, at, isActiveNow(at), [asc(meals.expectedAt), asc(meals.id)]);
+    const history = await selectMealViews(
       db,
       householdId,
-      and(notInArray(meals.status, [...ACTIVE_MEAL_STATUSES]), cursor ? after(historyKeys, decodeCursor(cursor, historyKeys)) : undefined),
+      at,
+      and(isHistoryNow(at), cursor ? after(historyKeys, decodeCursor(cursor, historyKeys)) : undefined),
       descendingKeys(historyKeys),
       limit + 1,
-    ));
+    );
     const page = history.slice(0, limit);
     const last = page.at(-1);
     const response: MealListResponse = {
       meals: [...upcoming, ...page],
-      nextCursor: history.length > limit && last ? encodeCursor([last.expectedAt, last.id]) : null,
+      // `expectedAt` is an ISO instant; cursors carry MySQL's `YYYY-MM-DD HH:MM:SS.ffffff` text.
+      nextCursor: history.length > limit && last
+        ? encodeCursor([last.expectedAt.replace('T', ' ').replace('Z', '000'), last.id])
+        : null,
     };
     return response;
   });
@@ -186,12 +215,13 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
   app.get('/meals/home', secured, async (request): Promise<HomeSummaryResponse> => {
     const { householdId } = request.household;
     const userId = request.user.id;
-    const since = new Date(now().getTime() - HOME_REJECTED_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    const at = now();
+    const since = new Date(at.getTime() - HOME_REJECTED_WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const upcoming = [asc(meals.expectedAt), asc(meals.id)];
-    const active = inArray(meals.status, ACTIVE_MEAL_STATUSES);
+    const active = isActiveNow(at);
     return db.transaction(async tx => {
-      const [first] = await selectMealViews(tx, householdId, active, upcoming, 1);
-      const cooking = await selectMealViews(tx, householdId, and(active, eq(meals.cookId, userId)), upcoming, HOME_LIST_LIMIT);
+      const [first] = await selectMealViews(tx, householdId, at, active, upcoming, 1);
+      const cooking = await selectMealViews(tx, householdId, at, and(active, eq(meals.cookId, userId)), upcoming, HOME_LIST_LIMIT);
       const [ordered] = first
         ? await tx.select({ value: countDistinct(orderItems.dishId) }).from(orderItems)
           .where(and(mealItemsKey(householdId, first.id), inArray(orderItems.status, EFFECTIVE_ITEMS)))
@@ -217,7 +247,7 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
         next: first ? { ...first, dishCount: ordered?.value ?? 0 } : null,
         cooking,
         rejected: rejected.map(row => ({
-          id: row.id, dishName: row.dishName, rejectReason: row.rejectReason, meal: viewMeal(row.meal, row.cookNickname),
+          id: row.id, dishName: row.dishName, rejectReason: row.rejectReason, meal: viewMeal(row.meal, row.cookNickname, at),
         })),
         listedDishCount: listed?.value ?? 0,
       };
@@ -228,7 +258,7 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
     const id = uuidParam(request, 'id');
     const { householdId } = request.household;
     return db.transaction(async tx => ({
-      ...await readMealView(tx, householdId, id),
+      ...await readMealView(tx, householdId, id, now()),
       items: await selectItems(tx, householdId, id, { storage }),
     }), { isolationLevel: 'repeatable read', accessMode: 'read only' });
   });
@@ -237,7 +267,7 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
     const id = uuidParam(request, 'id');
     const { householdId } = request.household;
     return db.transaction(async tx => {
-      const meal = await readMealView(tx, householdId, id);
+      const meal = await readMealView(tx, householdId, id, now());
       if (meal.cookId !== request.user.id) {
         throw new AppError(403, ERROR_CODES.NOT_MEAL_COOK, '只有这顿饭的负责厨师可以操作');
       }
@@ -271,7 +301,7 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
     if (other) throw new AppError(409, ERROR_CODES.CONFLICT, '已有其他成员点单，只能撤回自己的订单项');
     await updateMeal(tx, meal, { status: 'cancelled', cancelReason: '发起人已撤回' });
     await voidItems(tx, meal.householdId, meal.id);
-    return readMealView(tx, meal.householdId, meal.id);
+    return readMealView(tx, meal.householdId, meal.id, now());
   }));
 
   app.post('/meals/:id/items', secured, async (request, reply) => {
@@ -284,10 +314,11 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
       )).for('share');
       if (!dish) throw notFound();
       if (dish.listing === 'unlisted') throw new AppError(409, ERROR_CODES.CONFLICT, '该菜已下架');
-      const [created] = await tx.insert(orderItems).values({
-        householdId: meal.householdId, mealId: meal.id, dishId, ordererId: request.user.id, note,
-      }).returning({ id: orderItems.id });
-      return readItem(tx, meal, created!.id, true);
+      const id = randomUUID();
+      await tx.insert(orderItems).values({
+        id, householdId: meal.householdId, mealId: meal.id, dishId, ordererId: request.user.id, note,
+      });
+      return readItem(tx, meal, id, true);
     });
     return reply.code(201).send(item);
   });
@@ -324,13 +355,13 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
   app.put('/meals/:id/time', secured, async request => {
     const { time } = changeMealTimeBodySchema.parse(request.body);
     return asCook(request, COOKING_STATUSES, async (tx, meal, timezone) => {
-      const expectedAt = await resolveMealTime(tx, meal.date, time, timezone);
+      const expectedAt = resolveMealTime(meal.date, time, timezone);
       requireFuture(expectedAt, now());
       if (expectedAt.getTime() !== meal.expectedAt.getTime()) {
         const updated = await updateMeal(tx, meal, { expectedAt });
         await notifyMeal(tx, updated, 'meal_time_changed', request.user.id, await ordererIds(tx, meal.householdId, meal.id));
       }
-      return readMealView(tx, meal.householdId, meal.id);
+      return readMealView(tx, meal.householdId, meal.id, now());
     });
   });
 
@@ -341,19 +372,19 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
       throw new AppError(409, ERROR_CODES.CONFLICT, '仍有未处理的订单项', { pendingItems });
     }
     await updateMeal(tx, meal, { status: 'locked' });
-    return readMealView(tx, meal.householdId, meal.id);
+    return readMealView(tx, meal.householdId, meal.id, now());
   }));
 
   app.post('/meals/:id/unlock', secured, request => asCook(request, ['locked'], async (tx, meal) => {
     await updateMeal(tx, meal, { status: 'open' });
-    return readMealView(tx, meal.householdId, meal.id);
+    return readMealView(tx, meal.householdId, meal.id, now());
   }));
 
   app.post('/meals/:id/serve', secured, request => asCook(request, ['locked'], async (tx, meal) => {
     const updated = await updateMeal(tx, meal, { status: 'served' });
     await moveItems(tx, meal.householdId, meal.id, ['accepted'], 'completed');
     await notifyMeal(tx, updated, 'meal_served', request.user.id, await ordererIds(tx, meal.householdId, meal.id));
-    return readMealView(tx, meal.householdId, meal.id);
+    return readMealView(tx, meal.householdId, meal.id, now());
   }));
 
   app.post('/meals/:id/cancel', secured, async request => {
@@ -364,7 +395,7 @@ export function registerMealRoutes(app: FastifyInstance, { db, checker, storage,
       await voidItems(tx, meal.householdId, meal.id);
       await notifyMeal(tx, updated, 'meal_cancelled', request.user.id,
         [meal.initiatorId, ...await ordererIds(tx, meal.householdId, meal.id)], { reason });
-      return readMealView(tx, meal.householdId, meal.id);
+      return readMealView(tx, meal.householdId, meal.id, now());
     });
   });
 }
@@ -376,8 +407,9 @@ function requireOrdering(meal: MealRow, at: Date) {
 }
 
 async function decideItem(tx: Tx, meal: MealRow, id: string, status: 'accepted' | 'rejected' | 'withdrawn', rejectReason: string | null) {
-  const [updated] = await tx.update(orderItems).set({ status, rejectReason }).where(and(
+  // mysql2 connects with FOUND_ROWS, so affectedRows counts matched rows, even when the status is unchanged.
+  const [result] = await tx.update(orderItems).set({ status, rejectReason }).where(and(
     itemKey(meal.householdId, meal.id, id), inArray(orderItems.status, DECIDABLE_ITEM_STATUSES),
-  )).returning({ id: orderItems.id });
-  if (!updated) throw mealConflict();
+  ));
+  if (result.affectedRows === 0) throw mealConflict();
 }

@@ -11,6 +11,12 @@ import type { TemplateFields } from './template-fields';
 
 export type { NotificationType } from '@family-meal/shared';
 
+/** Transactions that enqueued at least one notification; weak, so finished transactions are collected. */
+const enqueuedIn = new WeakSet<Tx>();
+
+/** True when `tx` enqueued notifications; check after commit to decide whether to send right away. */
+export const hasEnqueued = (tx: Tx) => enqueuedIn.has(tx);
+
 export async function enqueueNotifications(tx: Tx, input: {
   householdId: string;
   mealId: string;
@@ -29,6 +35,7 @@ export async function enqueueNotifications(tx: Tx, input: {
     payload: data,
     pagePath,
   })));
+  enqueuedIn.add(tx);
 }
 
 const MAX_ATTEMPTS = 3;
@@ -52,14 +59,14 @@ export async function sendOutboxJob({ db, sender, templates, fields, now }: {
 
   for (const { message, openid } of rows) {
     const row = eq(notificationOutbox.id, message.id);
-    const grant = and(eq(subscriptionGrants.userId, message.userId), eq(subscriptionGrants.templateType, message.templateType));
+    const templateId = templates[message.templateType];
+    const grant = and(eq(subscriptionGrants.userId, message.userId), eq(subscriptionGrants.templateId, templateId));
     if (!message.grantReserved) {
       const reserved = await db.transaction(async tx => {
         const [debited] = await tx.update(subscriptionGrants)
           .set({ remaining: sql`${subscriptionGrants.remaining} - 1` })
-          .where(and(grant, gt(subscriptionGrants.remaining, 0)))
-          .returning({ remaining: subscriptionGrants.remaining });
-        if (!debited) {
+          .where(and(grant, gt(subscriptionGrants.remaining, 0)));
+        if (debited.affectedRows === 0) {
           await tx.update(notificationOutbox).set({ status: 'skipped', processedAt: now }).where(row);
           return false;
         }
@@ -73,7 +80,7 @@ export async function sendOutboxJob({ db, sender, templates, fields, now }: {
     try {
       result = await sender.send({
         openid,
-        templateId: templates[message.templateType],
+        templateId,
         page: message.pagePath,
         data: templateData(fields[message.templateType], message.payload),
       });

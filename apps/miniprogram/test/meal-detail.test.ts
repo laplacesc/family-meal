@@ -73,7 +73,7 @@ async function setup({ acceptSubscription = true, assignedCook = false } = {}) {
   const session = new SessionStore(new MemoryStorage());
   session.setToken('token-1');
   session.setHouseholdId(household.id);
-  const api = createApiClient({ wx: network, session, baseUrl: () => BASE });
+  const api = createApiClient({ wx: network, session, target: () => ({ kind: 'url', baseUrl: BASE }) });
   const requestSubscribeMessage = vi.fn((options: WechatMiniprogram.RequestSubscribeMessageOption) => {
     options.success?.({ errMsg: 'requestSubscribeMessage:ok', 'template-1': acceptSubscription ? 'accept' : 'reject' });
   });

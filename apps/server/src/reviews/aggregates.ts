@@ -11,7 +11,7 @@ export async function dishRatings(db: Database, householdId: string, dishIds: st
     .select({
       dishId: reviews.dishId,
       average: sql<string>`round(avg(${reviews.rating}), 1)`,
-      count: sql<number>`count(*)::int`,
+      count: sql<number>`count(*)`.mapWith(Number),
     })
     .from(reviews)
     .where(and(eq(reviews.householdId, householdId), inArray(reviews.dishId, dishIds)))

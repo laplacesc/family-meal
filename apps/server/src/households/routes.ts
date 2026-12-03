@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import {
   DEFAULT_DISH_CATEGORIES,
   ERROR_CODES,
@@ -15,7 +15,7 @@ import type {
   LoginResponse,
   UserProfile,
 } from '@family-meal/shared';
-import { and, asc, count, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNull, ne } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
@@ -120,6 +120,7 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
       ({ openid } = await auth.code2Session(code));
     } catch (error) {
       if (!(error instanceof WechatError)) throw error;
+      request.log.error({ err: error }, 'code2Session failed');
       if (error.errcode !== undefined && REJECTED_CODE_ERRCODES.has(error.errcode)) {
         throw new AppError(401, ERROR_CODES.UNAUTHORIZED, '登录失败，请重试');
       }
@@ -128,11 +129,9 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
     const token = randomBytes(32).toString('base64url');
     const at = now();
     return db.transaction(async tx => {
-      const [user] = await tx
-        .insert(users)
-        .values({ openid })
-        .onConflictDoUpdate({ target: users.openid, set: { openid: sql`excluded.openid` } })
-        .returning({ id: users.id });
+      // No-op update on a duplicate openid, then read the row back: either way `users` has exactly this openid.
+      await tx.insert(users).values({ openid }).onDuplicateKeyUpdate({ set: { openid } });
+      const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.openid, openid));
       await tx.insert(sessions).values({
         tokenHash: hashToken(token),
         userId: user!.id,
@@ -182,17 +181,19 @@ export function registerHouseholdRoutes(app: FastifyInstance, deps: HouseholdRou
     await requireCleanText(checker, request.user.openid, PROFILE_SCENE, name);
     const at = now();
     const created: HouseholdSummary = await db.transaction(async tx => {
-      const [household] = await tx.insert(households).values({ name, createdAt: at }).returning();
+      const householdId = randomUUID();
+      await tx.insert(households).values({ id: householdId, name, createdAt: at });
       await tx.insert(memberships).values({
-        householdId: household!.id,
+        householdId,
         userId: request.user.id,
         isOwner: true,
         joinedAt: at,
       });
       await tx.insert(dishCategories).values(
-        DEFAULT_DISH_CATEGORIES.map((category, sortOrder) => ({ householdId: household!.id, name: category, sortOrder })),
+        DEFAULT_DISH_CATEGORIES.map((category, sortOrder) => ({ householdId, name: category, sortOrder })),
       );
-      return toSummary({ id: household!.id, name, timezone: household!.timezone, isCook: false, isOwner: true, createdAt: household!.createdAt });
+      const [household] = await tx.select({ timezone: households.timezone }).from(households).where(eq(households.id, householdId));
+      return toSummary({ id: householdId, name, timezone: household!.timezone, isCook: false, isOwner: true, createdAt: at });
     });
     return reply.code(201).send(created);
   });

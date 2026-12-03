@@ -99,7 +99,8 @@ export function createWechatProviders(config: WechatConfig, deps: WechatDeps = {
       text = await response.text();
     } catch (error) {
       const kind = error instanceof Error ? error.name : typeof error;
-      throw new WechatError(api, `network failure (${kind})`, true);
+      const cause = error instanceof Error ? (error.cause as { code?: string } | undefined)?.code : undefined;
+      throw new WechatError(api, `network failure (${kind}${cause ? ` ${cause}` : ''})`, true);
     }
     if (!response.ok) {
       throw new WechatError(api, `HTTP ${response.status}`, response.status >= 500 || response.status === 429);

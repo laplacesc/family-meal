@@ -2,21 +2,23 @@
 //   node scripts/build.mjs           one-off build
 //   node scripts/build.mjs --watch   rebuild on change
 // Environment (read at build time, inlined into app.js):
-//   MP_API_BASE_URL       HTTPS base URL for trial/release builds; unset → those builds refuse to send requests
+//   MP_CLOUD_ENV          WeChat Cloud Run environment ID that trial/release builds call; default the production one
+//   MP_CLOUD_SERVICE      WeChat Cloud Run service name; default family-meal
 //   MP_DEV_API_BASE_URL   base URL inside the developer tools; default http://127.0.0.1:3000
 import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { watch } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { checkDevBaseUrl, checkReleaseBaseUrl } from '../src/services/base-url.ts';
+import { checkCloudName, checkDevBaseUrl } from '../src/services/base-url.ts';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const srcDir = path.join(root, 'src');
 const outDir = path.join(root, 'dist');
 const isWatch = process.argv.includes('--watch');
 
-const apiBaseUrl = process.env.MP_API_BASE_URL?.trim() ? checkReleaseBaseUrl(process.env.MP_API_BASE_URL) : '';
+const cloudEnv = checkCloudName(process.env.MP_CLOUD_ENV?.trim() || 'family-meal-d5gkkxec7d90fd16f', 'MP_CLOUD_ENV ');
+const cloudService = checkCloudName(process.env.MP_CLOUD_SERVICE?.trim() || 'family-meal', 'MP_CLOUD_SERVICE ');
 const devApiBaseUrl = checkDevBaseUrl(process.env.MP_DEV_API_BASE_URL?.trim() || 'http://127.0.0.1:3000');
 
 async function listFiles(dir) {
@@ -61,7 +63,8 @@ function buildOptions(entries) {
     sourcemap: isWatch ? 'inline' : false,
     logLevel: 'info',
     define: {
-      __MP_API_BASE_URL__: JSON.stringify(apiBaseUrl),
+      __MP_CLOUD_ENV__: JSON.stringify(cloudEnv),
+      __MP_CLOUD_SERVICE__: JSON.stringify(cloudService),
       __MP_DEV_API_BASE_URL__: JSON.stringify(devApiBaseUrl),
     },
   };
@@ -86,5 +89,5 @@ async function startWatch() {
   console.log(`watching ${path.relative(process.cwd(), srcDir) || srcDir} → ${path.relative(process.cwd(), outDir) || outDir}`);
 }
 
-console.log(`API base URL: develop=${devApiBaseUrl} trial/release=${apiBaseUrl || '(未设置 MP_API_BASE_URL)'}`);
+console.log(`API: develop=${devApiBaseUrl} trial/release=云托管 ${cloudEnv} / ${cloudService}`);
 await (isWatch ? startWatch() : buildOnce());

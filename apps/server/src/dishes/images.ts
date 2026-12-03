@@ -62,12 +62,12 @@ export async function recheckPendingImages(deps: ImageModerationDeps, now = new 
   let submitted = 0;
   for (const { id } of candidates) {
     submitted += await db.transaction(async tx => {
-      const [row] = await tx.select({ image: images, openid: users.openid }).from(images)
-        .innerJoin(users, eq(users.id, images.ownerId)).where(and(eq(images.id, id), due))
-        .for('update', { of: images, skipLocked: true });
-      if (!row) return 0;
-      const result = await submitImageCheck(tx, deps, row.image, row.openid, now);
-      return Number(result.traceId !== row.image.traceId);
+      // Locks the image row only; MySQL's FOR UPDATE has no OF, and the owner row must stay free for profile edits.
+      const [image] = await tx.select().from(images).where(and(eq(images.id, id), due)).for('update', { skipLocked: true });
+      if (!image) return 0;
+      const [owner] = await tx.select({ openid: users.openid }).from(users).where(eq(users.id, image.ownerId));
+      const result = await submitImageCheck(tx, deps, image, owner!.openid, now);
+      return Number(result.traceId !== image.traceId);
     });
   }
   return submitted;
@@ -76,10 +76,13 @@ export async function recheckPendingImages(deps: ImageModerationDeps, now = new 
 /** Applies a definitive verdict exactly once, recomputing each referencing revision under its dish lock. */
 export async function applyImageVerdict(db: Database, traceId: string, checkStatus: 'pass' | 'blocked') {
   await db.transaction(async tx => {
-    const [image] = await tx.update(images).set({ checkStatus })
+    // Locking the still-checking row first makes concurrent callbacks for one trace apply it exactly once.
+    const [image] = await tx.select({ id: images.id, householdId: images.householdId }).from(images)
       .where(and(eq(images.traceId, traceId), eq(images.checkStatus, 'checking')))
-      .returning({ id: images.id, householdId: images.householdId });
-    if (!image?.householdId) return;
+      .for('update');
+    if (!image) return;
+    await tx.update(images).set({ checkStatus }).where(eq(images.id, image.id));
+    if (!image.householdId) return;
     const householdId = image.householdId;
     const affected = await tx.select({ id: dishRevisions.id, dishId: dishRevisions.dishId })
       .from(dishRevisionImages).innerJoin(dishRevisions, eq(dishRevisions.id, dishRevisionImages.revisionId))
@@ -89,7 +92,7 @@ export async function applyImageVerdict(db: Database, traceId: string, checkStat
     // concurrent verdicts (including a shared image used in several dishes) in the same lock order.
     const rows = await tx.select({ id: dishes.id, latestRevisionId: dishes.latestRevisionId })
       .from(dishes).where(and(eq(dishes.householdId, householdId), inArray(dishes.id, affected.map(r => r.dishId))))
-      .orderBy(dishes.id).for('no key update');
+      .orderBy(dishes.id).for('update');
     const latestByDish = new Map(rows.map(dish => [dish.id, dish.latestRevisionId]));
     const statusesByRevision = new Map<string, ImageCheckStatus[]>();
     const checks = await tx.select({ revisionId: dishRevisionImages.revisionId, status: images.checkStatus })

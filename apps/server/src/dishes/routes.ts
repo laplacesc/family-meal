@@ -19,8 +19,8 @@ import type {
   UploadStatus,
   UploadTicket,
 } from '@family-meal/shared';
-import { and, eq, ilike, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { and, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/mysql-core';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
@@ -30,7 +30,7 @@ import type { Access } from '../households/access';
 import { notFound } from '../households/access';
 import type { Tx } from '../households/locking';
 import { requireCleanText } from '../households/moderation';
-import { after, decodeCursor, descendingKeys, encodeCursor, keyText, withCursor } from '../pagination';
+import { after, decodeCursor, descendingKeys, encodeCursor, keyText } from '../pagination';
 import type { SortKey } from '../pagination';
 import type { ObjectStorage } from '../providers/cos';
 import type { ContentChecker } from '../providers/wechat';
@@ -206,19 +206,20 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
     const ratingStats = db.select({
       dishId: reviews.dishId,
       average: sql<string>`round(avg(${reviews.rating}), 1)`.as('average'),
-      count: sql<number>`count(*)::int`.as('count'),
+      count: sql<number>`cast(count(*) as signed)`.mapWith(Number).as('count'),
     }).from(reviews).where(eq(reviews.householdId, householdId)).groupBy(reviews.dishId).as('rating_stats');
     const orderStats = db.select({ dishId: orderItems.dishId, last: max(orderItems.createdAt).as('last_ordered_at') })
       .from(orderItems).where(eq(orderItems.householdId, householdId)).groupBy(orderItems.dishId).as('order_stats');
     // Unrated / never-ordered dishes sort after every other one; newest breaks ties.
-    const newest: SortKey[] = [[dishes.createdAt, 'timestamptz'], [dishes.id, 'uuid']];
+    const newest: SortKey[] = [[dishes.createdAt, 'datetime'], [dishes.id, 'uuid']];
     const sortKeys: Record<typeof sort, SortKey[]> = {
       newest,
       rating: [[sql`coalesce(${ratingStats.average}, -1)`, 'numeric'], [sql`coalesce(${ratingStats.count}, 0)`, 'int'], ...newest],
-      recentlyOrdered: [[sql`coalesce(${orderStats.last}, '-infinity'::timestamptz)`, 'timestamptz'], ...newest],
+      // Earlier than any real order time, so never-ordered dishes sort last.
+      recentlyOrdered: [[sql`coalesce(${orderStats.last}, timestamp('1000-01-01 00:00:00'))`, 'datetime'], ...newest],
     };
     const keys = sortKeys[sort];
-    const rows = await withCursor(() => db.select({ dish: dishes, published, latest, category: categoryRef, keys: keyText(keys) })
+    const rows = await db.select({ dish: dishes, published, latest, category: categoryRef, keys: keyText(keys) })
       .from(dishes)
       .leftJoin(published, eq(published.id, dishes.publishedRevisionId))
       .innerJoin(latest, eq(latest.id, dishes.latestRevisionId))
@@ -228,12 +229,13 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
       .where(and(
         eq(dishes.householdId, householdId),
         isCook ? undefined : and(eq(dishes.listing, 'listed'), isNotNull(dishes.publishedRevisionId)),
-        q ? ilike(name, `%${q.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+        // Case-insensitive like PostgreSQL's ILIKE: the columns compare byte for byte (utf8mb4_bin).
+        q ? sql`lower(${name}) like lower(${`%${q.replace(/[\\%_]/g, '\\$&')}%`})` : undefined,
         categoryFilter,
         cursor ? after(keys, decodeCursor(cursor, keys)) : undefined,
       ))
       .orderBy(...descendingKeys(keys))
-      .limit(limit + 1));
+      .limit(limit + 1);
     const hasMore = rows.length > limit;
     const pageRows = rows.slice(0, limit);
     const shown = pageRows.map(row => row.published ?? row.latest);
@@ -310,20 +312,21 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
         : body.categoryId;
       let id = dishId;
       if (id === null) {
-        const [dish] = await tx.insert(dishes)
-          .values({ householdId, authorId: request.user.id, categoryId: categoryId ?? null, createdAt: now() })
-          .returning({ id: dishes.id });
-        id = dish!.id;
+        id = randomUUID();
+        await tx.insert(dishes)
+          .values({ id, householdId, authorId: request.user.id, categoryId: categoryId ?? null, createdAt: now() });
       } else {
         const [dish] = await tx.select({ id: dishes.id }).from(dishes)
           .where(and(eq(dishes.householdId, householdId), eq(dishes.id, id)))
-          .for('no key update');
+          .for('update');
         if (!dish) throw notFound();
         // Omitted (older clients) keeps the current category; it is not part of the revision and applies at once.
         if (categoryId !== undefined) await tx.update(dishes).set({ categoryId }).where(eq(dishes.id, id));
       }
       const status = deriveRevisionStatus(used.map(image => image.checkStatus));
-      const [revision] = await tx.insert(dishRevisions).values({
+      const revisionId = randomUUID();
+      await tx.insert(dishRevisions).values({
+        id: revisionId,
         householdId,
         dishId: id,
         name: body.name,
@@ -332,8 +335,7 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
         steps,
         status,
         createdAt: now(),
-      }).returning({ id: dishRevisions.id });
-      const revisionId = revision!.id;
+      });
       if (allIds.length > 0) {
         await tx.insert(dishRevisionImages).values(allIds.map(imageId => {
           const position = gallery.indexOf(imageId);
@@ -374,10 +376,9 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
     const id = uuidParam(request, 'id');
     requireCook(request);
     const { listing } = dishListingBodySchema.parse(request.body);
-    const updated = await db.update(dishes).set({ listing })
-      .where(and(eq(dishes.householdId, request.household.householdId), eq(dishes.id, id)))
-      .returning({ id: dishes.id });
-    if (updated.length === 0) throw notFound();
+    const [result] = await db.update(dishes).set({ listing })
+      .where(and(eq(dishes.householdId, request.household.householdId), eq(dishes.id, id)));
+    if (result.affectedRows === 0) throw notFound();
     return loadDetail(request, id);
   });
 }

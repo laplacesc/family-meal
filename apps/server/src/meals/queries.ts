@@ -1,6 +1,6 @@
 import { ERROR_CODES } from '@family-meal/shared';
 import type { MealView, OrderItemView, OrderItemStatus } from '@family-meal/shared';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, not, or } from 'drizzle-orm';
 import type { SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { memberships, users } from '../db/schema';
@@ -19,6 +19,22 @@ export const ACTIVE_MEAL_STATUSES = ['pending_claim', 'open', 'locked'] as const
 export const COOKING_STATUSES = ['open', 'locked'] as const;
 export const DECIDABLE_ITEM_STATUSES = ['submitted', 'accepted', 'rejected'] as const;
 const VOIDABLE_ITEM_STATUSES = ['submitted', 'accepted'] as const;
+
+/**
+ * A pending meal whose expected time has passed is expired for every reader, whether or not the tick has written
+ * that down yet (spec `meal-ordering`: 待认领餐次过期; design D8).
+ */
+export const isOverdue = (meal: Pick<MealRow, 'status' | 'expectedAt'>, now: Date) =>
+  meal.status === 'pending_claim' && meal.expectedAt <= now;
+
+/** Meals that still count as upcoming at `now`: cooking, or waiting for a cook with time left. */
+export const isActiveNow = (now: Date) => or(
+  inArray(meals.status, COOKING_STATUSES),
+  and(eq(meals.status, 'pending_claim'), gt(meals.expectedAt, now)),
+)!;
+
+/** Everything that is not upcoming at `now`: the history, including meals the tick has not yet marked expired. */
+export const isHistoryNow = (now: Date) => not(isActiveNow(now));
 
 export const mealKey = (householdId: string, id: string) =>
   and(eq(meals.householdId, householdId), eq(meals.id, id));
@@ -53,10 +69,10 @@ export async function lockMealHousehold(tx: Tx, householdId: string, userId: str
   return household;
 }
 
-export function viewMeal(meal: MealRow, cookNickname: string | null): MealView {
+export function viewMeal(meal: MealRow, cookNickname: string | null, now: Date): MealView {
   return {
     id: meal.id, date: meal.date, slot: meal.slot, expectedAt: meal.expectedAt.toISOString(),
-    status: meal.status, initiatorId: meal.initiatorId, cookId: meal.cookId, cookNickname,
+    status: isOverdue(meal, now) ? 'expired' : meal.status, initiatorId: meal.initiatorId, cookId: meal.cookId, cookNickname,
     cancelReason: meal.cancelReason,
   };
 }
@@ -67,16 +83,16 @@ export async function selectMeal(db: QueryDb, householdId: string, mealId: strin
   return meal;
 }
 
-export async function selectMealViews(db: QueryDb, householdId: string, filter?: SQL, sort?: SQL[], limit?: number) {
+export async function selectMealViews(db: QueryDb, householdId: string, now: Date, filter?: SQL, sort?: SQL[], limit?: number) {
   const query = db.select({ meal: meals, cookNickname: users.nickname }).from(meals)
     .leftJoin(users, eq(users.id, meals.cookId)).where(and(eq(meals.householdId, householdId), filter))
     .orderBy(...(sort ?? []));
   const rows = await (limit === undefined ? query : query.limit(limit));
-  return rows.map(({ meal, cookNickname }) => viewMeal(meal, cookNickname));
+  return rows.map(({ meal, cookNickname }) => viewMeal(meal, cookNickname, now));
 }
 
-export async function readMealView(db: QueryDb, householdId: string, mealId: string): Promise<MealView> {
-  const [view] = await selectMealViews(db, householdId, eq(meals.id, mealId));
+export async function readMealView(db: QueryDb, householdId: string, mealId: string, now: Date): Promise<MealView> {
+  const [view] = await selectMealViews(db, householdId, now, eq(meals.id, mealId));
   if (!view) throw notFound();
   return view;
 }
@@ -130,18 +146,6 @@ export async function moveItems(tx: Tx, householdId: string, mealId: string, fro
 
 export function voidItems(tx: Tx, householdId: string, mealId: string) {
   return moveItems(tx, householdId, mealId, VOIDABLE_ITEM_STATUSES, 'void');
-}
-
-/** Interpret a wall clock in the household timezone, independently of the server process timezone. */
-export async function resolveMealTime(tx: Tx, date: string, time: string, timezone: string): Promise<Date> {
-  const local = `${date} ${time}`;
-  // Raw `execute` bypasses column mappers: timestamptz arrives as text, so read epoch milliseconds instead.
-  const { rows: [row] } = await tx.execute<{ epochMs: number; valid: boolean }>(sql`
-    SELECT (extract(epoch FROM ${local}::timestamp AT TIME ZONE ${timezone}::text) * 1000)::float8 AS "epochMs",
-           (${local}::timestamp AT TIME ZONE ${timezone}::text) AT TIME ZONE ${timezone}::text = ${local}::timestamp AS valid
-  `);
-  if (!row?.valid) throw new AppError(422, ERROR_CODES.VALIDATION_FAILED, '开饭时间必须在餐次日期当天');
-  return new Date(row.epochMs);
 }
 
 export function requireFuture(expectedAt: Date, now: Date) {

@@ -3,7 +3,7 @@
 家庭点餐微信小程序：成员按餐次点菜，厨师发布菜品、认领餐次、开饭，吃过的人评价。
 
 ```
-apps/server       Fastify + Drizzle + PostgreSQL 16 API
+apps/server       Fastify + Drizzle + MySQL 8.0 API，部署在微信云托管
 apps/miniprogram  原生微信小程序（TypeScript，esbuild 构建到 dist/）
 packages/shared   前后端共用的类型、zod schema、错误码
 ```
@@ -14,17 +14,17 @@ packages/shared   前后端共用的类型、zod schema、错误码
 
 ```sh
 pnpm install
-pnpm db:up                                  # PostgreSQL 16，监听 127.0.0.1:54329
+pnpm db:up                                  # MySQL 8.0（utf8mb4 / utf8mb4_bin），监听 127.0.0.1:33069
 cp apps/server/.env.example apps/server/.env  # 填入下方环境变量
 pnpm --filter @family-meal/server db:migrate
 pnpm --filter @family-meal/server dev       # http://127.0.0.1:3000/healthz
 ```
 
-拉取 `postgres:16-alpine` 失败时可以先从镜像源拉取再打本地标签：
+拉取 `mysql:8.0` 失败时可以先从镜像源拉取再打本地标签：
 
 ```sh
-docker pull docker.m.daocloud.io/library/postgres:16-alpine
-docker tag docker.m.daocloud.io/library/postgres:16-alpine postgres:16-alpine
+docker pull docker.m.daocloud.io/library/mysql:8.0
+docker tag docker.m.daocloud.io/library/mysql:8.0 mysql:8.0
 ```
 
 ### 服务端环境变量
@@ -33,10 +33,10 @@ docker tag docker.m.daocloud.io/library/postgres:16-alpine postgres:16-alpine
 
 | 变量 | 说明 |
 |---|---|
-| `HOST` / `PORT` | 监听地址，默认 `127.0.0.1:3000` |
-| `DATABASE_URL` | 本地为 `postgres://postgres:postgres@127.0.0.1:54329/family_meal` |
+| `HOST` / `PORT` | 监听地址，默认 `0.0.0.0:3000`；本地开发在 `.env` 里写 `HOST=127.0.0.1` |
+| `DATABASE_URL` | 本地为 `mysql://root:mysql@127.0.0.1:33069/family_meal`；库的字符集必须是 `utf8mb4`、排序规则 `utf8mb4_bin`，否则 `db:migrate` 拒绝执行 |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序后台「开发管理 → 开发设置」 |
-| `WECHAT_EVENTS_TOKEN` | 消息推送配置里的 Token，用于校验 `POST /wechat/events` 的签名 |
+| `WECHAT_EVENTS_TOKEN` | 可选。只在消息推送到公网地址时用于校验签名；云托管内网推送不带签名，不需要它 |
 | `COS_BUCKET` | 私有桶名，带 APPID 后缀，如 `family-meal-1250000000` |
 | `COS_REGION` | 如 `ap-shanghai` |
 | `COS_SECRET_ID` / `COS_SECRET_KEY` | 只需 `cos:PostObject`、`cos:GetObject` 与 `cos:DeleteObject`（清理未使用图片）权限的子账号密钥 |
@@ -51,18 +51,19 @@ COS 桶须为私有读写、**不开启版本控制**，并开启「阻止公共
 pnpm --filter @family-meal/miniprogram watch   # 或 build
 ```
 
-在微信开发者工具中导入 `apps/miniprogram`（项目会从 `dist/` 加载），在「详情 → 本地设置」中勾选「不校验合法域名」。要走登录，需在 `apps/miniprogram/project.private.config.json`（已被 git 忽略）里填真实 AppID，并与服务端 `WECHAT_APP_ID` 一致。
+在微信开发者工具中导入 `apps/miniprogram`（项目会从 `dist/` 加载），在「详情 → 本地设置」中勾选「不校验合法域名」。要走登录，需在 `apps/miniprogram/project.private.config.json`（已被 git 忽略）里填真实 AppID，并与服务端 `WECHAT_APP_ID` 一致。开发版用 `wx.request` 请求本地服务，体验版和正式版用 `wx.cloud.callContainer` 请求云托管。
 
 | 构建变量 | 说明 |
 |---|---|
 | `MP_DEV_API_BASE_URL` | 开发版请求的地址，默认 `http://127.0.0.1:3000` |
-| `MP_API_BASE_URL` | 体验版、正式版请求的 HTTPS 域名；未设置或无效时这两个版本的请求直接失败，不会回退到开发地址 |
+| `MP_CLOUD_ENV` | 体验版、正式版调用的云托管环境 ID，默认 `family-meal-d5gkkxec7d90fd16f` |
+| `MP_CLOUD_SERVICE` | 云托管服务名，默认 `family-meal` |
 
 ## 检查
 
 ```sh
 pnpm typecheck
-pnpm test     # 服务端集成测试需要 pnpm db:up；每个测试文件使用独立 schema
+pnpm test     # 服务端集成测试需要 pnpm db:up；每个测试文件使用独立数据库
 pnpm lint
 ```
 

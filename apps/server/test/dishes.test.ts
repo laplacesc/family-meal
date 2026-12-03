@@ -251,6 +251,36 @@ describe('image upload and WeChat verdicts (4.2)', () => {
     expect(ok.body).toBe('hello');
     expect((await app.inject({ method: 'GET', url: `/wechat/events?${signedQuery('x')}&echostr=hello` })).statusCode).toBe(403);
   });
+
+  it('accepts an unsigned push that came over the Cloud Run internal link', async () => {
+    const { cook, household } = await kitchen('cloudrun-push');
+    const { imageId, traceId } = await uploadImage(cook, household);
+    const res = await app.inject({
+      method: 'POST', url: '/wechat/events', headers: { 'x-wx-source': 'other' },
+      payload: { MsgType: 'event', Event: 'wxa_media_check', appid: APPID, trace_id: traceId, version: 2, errcode: 0, result: { suggest: 'pass', label: 100 } },
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect((await call(cook, 'GET', `/uploads/${imageId}`)).json<UploadStatus>().status).toBe('pass');
+  });
+
+  it('answers the Cloud Run push path check with 200', async () => {
+    const res = await app.inject({
+      method: 'POST', url: '/wechat/events', headers: { 'x-wx-source': 'other' }, payload: { action: 'CheckContainerPath' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('success');
+  });
+
+  it('still requires the signature from a push without the Cloud Run header', async () => {
+    const { cook, household } = await kitchen('unsigned-public-push');
+    const { imageId, traceId } = await uploadImage(cook, household);
+    const res = await app.inject({
+      method: 'POST', url: '/wechat/events',
+      payload: { MsgType: 'event', Event: 'wxa_media_check', appid: APPID, trace_id: traceId, version: 2, errcode: 0, result: { suggest: 'pass', label: 100 } },
+    });
+    expect(res.statusCode).toBe(403);
+    expect((await call(cook, 'GET', `/uploads/${imageId}`)).json<UploadStatus>().status).toBe('checking');
+  });
 });
 
 describe('publishing dishes (4.3)', () => {
@@ -500,10 +530,39 @@ describe('dish list pages', () => {
 
   it('rejects a cursor it did not issue', async () => {
     const { member, household } = await kitchen('bad-cursor');
-    for (const cursor of ['%%%', Buffer.from('["x","y"]').toString('base64url'), Buffer.from('{}').toString('base64url')]) {
+    const forged = (values: unknown[]) => Buffer.from(JSON.stringify(values)).toString('base64url');
+    for (const cursor of [
+      '%%%',
+      Buffer.from('["x","y"]').toString('base64url'),
+      Buffer.from('{}').toString('base64url'),
+      // Well-formed JSON whose values MySQL's CAST would quietly turn into NULL and an empty page.
+      forged(['2026-02-30 08:00:00.000000', '00000000-0000-0000-0000-000000000000']),
+      forged(['not a time', '00000000-0000-0000-0000-000000000000']),
+      forged(['2026-03-01 08:00:00.000000', 'not-a-uuid']),
+      forged([1, '00000000-0000-0000-0000-000000000000']),
+    ]) {
       const res = await call(member, 'GET', `/dishes?cursor=${encodeURIComponent(cursor)}`, undefined, household);
       expect(res.statusCode, cursor).toBe(422);
     }
+  });
+
+  it('pages the rating sort with forged-looking but valid numbers like an issued cursor', async () => {
+    const { member, household } = await kitchen('rating-cursor');
+    const cursor = Buffer.from(JSON.stringify(['-1', '0', '2026-03-01 08:00:00.000000', 'ffffffff-ffff-ffff-ffff-ffffffffffff'])).toString('base64url');
+    const res = await call(member, 'GET', `/dishes?sort=rating&cursor=${cursor}`, undefined, household);
+    expect(res.statusCode, res.body).toBe(200);
+    const bad = Buffer.from(JSON.stringify(['1e9', '0', '2026-03-01 08:00:00.000000', 'ffffffff-ffff-ffff-ffff-ffffffffffff'])).toString('base64url');
+    expect((await call(member, 'GET', `/dishes?sort=rating&cursor=${bad}`, undefined, household)).statusCode).toBe(422);
+  });
+
+  it('searches names case-insensitively and treats % and _ as plain characters', async () => {
+    const { cook, household } = await kitchen('search-case');
+    const cola = await publish(cook, household, [], { name: 'Coke 可乐' });
+    const under = await publish(cook, household, [], { name: '酸_辣汤' });
+    await publish(cook, household, [], { name: '酸辣汤' });
+    expect((await list(cook, household, 'coke')).map(d => d.id)).toEqual([cola.id]);
+    expect((await list(cook, household, 'COKE')).map(d => d.id)).toEqual([cola.id]);
+    expect((await list(cook, household, '_')).map(d => d.id)).toEqual([under.id]);
   });
 });
 
@@ -671,7 +730,7 @@ describe('dish categories', () => {
 
     // The composite foreign key refuses another household's category even without the route checks.
     await expect(db.update(dishes).set({ categoryId: foreign }).where(eq(dishes.id, dish.id)))
-      .rejects.toMatchObject({ cause: { code: '23503', constraint: 'dishes_category_fk' } });
+      .rejects.toMatchObject({ cause: { code: 'ER_NO_REFERENCED_ROW_2', message: expect.stringContaining('dishes_category_fk') } });
   });
 
   it('never brings a deleted default category back', async () => {

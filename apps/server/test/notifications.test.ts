@@ -67,22 +67,24 @@ const subscribe = (token: string | undefined, payload: unknown) =>
 
 const remaining = async (userId: string, type: NotificationType) => {
   const [row] = await db.select().from(subscriptionGrants)
-    .where(and(eq(subscriptionGrants.userId, userId), eq(subscriptionGrants.templateType, type)));
+    .where(and(eq(subscriptionGrants.userId, userId), eq(subscriptionGrants.templateId, templates[type])));
   return row?.remaining;
 };
 
 async function household() {
-  const [row] = await db.insert(households).values({ name: 'home' }).returning();
-  return row!.id;
+  const id = randomUUID();
+  await db.insert(households).values({ id, name: 'home' });
+  return id;
 }
 
 async function newUser() {
-  const [row] = await db.insert(users).values({ openid: `openid-${randomUUID()}` }).returning();
-  return row!;
+  const user = { id: randomUUID(), openid: `openid-${randomUUID()}` };
+  await db.insert(users).values(user);
+  return user;
 }
 
 async function grant(userId: string, type: NotificationType, count: number) {
-  await db.insert(subscriptionGrants).values({ userId, templateType: type, remaining: count });
+  await db.insert(subscriptionGrants).values({ userId, templateId: templates[type], remaining: count });
 }
 
 async function enqueue(
@@ -118,6 +120,36 @@ describe('POST /subscriptions', () => {
     await subscribe(user.token, { accepted: ['meal_served'] });
     await subscribe(user.token, { accepted: ['meal_served'] });
     expect(await remaining(user.id, 'meal_served')).toBe(MAX_SUBSCRIPTION_GRANTS);
+  });
+
+  it('banks one unit for accepted types that share a template', async () => {
+    const shared = { ...templates, meal_cancelled: 'tpl-status', meal_served: 'tpl-status', meal_claimed: 'tpl-status' };
+    const sharedApp = buildApp();
+    const access = registerHouseholdRoutes(sharedApp, {
+      db,
+      auth: new FakeWechatAuth(),
+      checker: { checkText: async () => true },
+      storage: new FakeObjectStorage(),
+      now: () => NOW,
+      hasActiveMeals: async () => false,
+    });
+    registerNotificationRoutes(sharedApp, { db, access, templates: shared });
+    const loginResponse = await sharedApp.inject({ method: 'POST', url: '/auth/login', payload: { code: 'sub-shared' } });
+    const { user, token } = loginResponse.json<LoginResponse>();
+
+    const response = await sharedApp.inject({
+      method: 'POST',
+      url: '/subscriptions',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { accepted: ['meal_cancelled', 'meal_served'] },
+    });
+    expect(response.statusCode).toBe(204);
+
+    const rows = await db.select().from(subscriptionGrants)
+      .where(and(eq(subscriptionGrants.userId, user.id), eq(subscriptionGrants.templateId, 'tpl-status')));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.remaining).toBe(1);
+    await sharedApp.close();
   });
 
   it('counts a type listed twice in one request once, and accepts an empty list', async () => {
@@ -183,12 +215,31 @@ describe('enqueueNotifications', () => {
 });
 
 describe('sendOutboxJob', () => {
+  it('spends one shared template quota across cancel, serve and claim', async () => {
+    const shared = { ...templates, meal_cancelled: 'tpl-status', meal_served: 'tpl-status', meal_claimed: 'tpl-status' };
+    const sender = new FakeSubscribeSender();
+    const householdId = await household();
+    const user = await newUser();
+    await db.insert(subscriptionGrants).values({ userId: user.id, templateId: 'tpl-status', remaining: 1 });
+    for (const type of ['meal_cancelled', 'meal_served', 'meal_claimed'] as const) {
+      await enqueue(householdId, randomUUID(), type, [user.id], { mealName: '红烧肉', reason: '没食材' });
+    }
+
+    await sendOutboxJob({ db, sender, templates: shared, fields, now: NOW });
+
+    const rows = await db.select().from(notificationOutbox)
+      .where(eq(notificationOutbox.userId, user.id)).orderBy(asc(notificationOutbox.id));
+    expect(rows.map(row => row.status)).toEqual(['sent', 'skipped', 'skipped']);
+    const [left] = await db.select().from(subscriptionGrants)
+      .where(and(eq(subscriptionGrants.userId, user.id), eq(subscriptionGrants.templateId, 'tpl-status')));
+    expect(left!.remaining).toBe(0);
+  });
+
   it('handles at most one batch per run', async () => {
     const sender = new FakeSubscribeSender();
     const mealId = randomUUID();
-    const recipients = await db.insert(users)
-      .values(Array.from({ length: OUTBOX_BATCH_SIZE + 1 }, () => ({ openid: `openid-${randomUUID()}` })))
-      .returning({ id: users.id });
+    const recipients = Array.from({ length: OUTBOX_BATCH_SIZE + 1 }, () => ({ id: randomUUID(), openid: `openid-${randomUUID()}` }));
+    await db.insert(users).values(recipients);
     await enqueue(await household(), mealId, 'meal_served', recipients.map(row => row.id));
     const pending = async () => (await db.select().from(notificationOutbox)
       .where(and(eq(notificationOutbox.mealId, mealId), eq(notificationOutbox.status, 'pending')))).length;

@@ -1,47 +1,19 @@
 {
   "version": "7",
-  "dialect": "postgresql",
+  "dialect": "mysql",
   "entries": [
     {
       "idx": 0,
-      "version": "7",
-      "when": 1795951197557,
-      "tag": "0000_pretty_speed",
+      "version": "5",
+      "when": 1796302422403,
+      "tag": "0000_baseline",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "7",
-      "when": 1795953475217,
-      "tag": "0001_free_chameleon",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1795953633370,
-      "tag": "0002_stormy_infant_terrible",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1795953739607,
-      "tag": "0003_unknown_loners",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1796003177928,
-      "tag": "0004_membership_removed_at",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1796140118014,
-      "tag": "0005_dish_categories",
+      "version": "5",
+      "when": 1796319952632,
+      "tag": "0001_shared_template_grants",
       "breakpoints": true
     }
   ]

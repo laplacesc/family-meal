@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError, NetworkError, createApiClient, type ApiClient } from '../src/services/api';
-import { ConfigError } from '../src/services/base-url';
+import { ConfigError, type ApiTarget } from '../src/services/base-url';
 import { SessionStore } from '../src/services/session';
 import { BASE, FakeServer, FakeWx, MemoryStorage, deferred, flush, json, nth, type Reply, type Responder } from './helpers/fake-wx';
 
@@ -17,7 +17,7 @@ function setup(respond?: Responder, baseUrl: () => string = () => BASE): Setup {
   const wx = new FakeWx(respond ?? server.handle);
   const storage = new MemoryStorage();
   const session = new SessionStore(storage);
-  const api = createApiClient({ wx, session, baseUrl });
+  const api = createApiClient({ wx, session, target: (): ApiTarget => ({ kind: 'url', baseUrl: baseUrl() }) });
   return { wx, server, session, storage, api };
 }
 
@@ -351,5 +351,67 @@ describe('base URL', () => {
     await api.request({ path: '/a' });
 
     expect(wx.requests.map((r) => r.url)).toEqual([`${BASE}/a`, 'https://other.example.com/a']);
+  });
+});
+
+describe('WeChat Cloud Run (callContainer)', () => {
+  const container: ApiTarget = { kind: 'container', env: 'family-meal-env', service: 'family-meal' };
+
+  function cloud(respond?: Responder) {
+    const server = new FakeServer();
+    const wx = new FakeWx(respond ?? server.handle);
+    const session = new SessionStore(new MemoryStorage());
+    const api = createApiClient({ wx, session, target: () => container });
+    return { wx, server, session, api };
+  }
+
+  it('sends the path, the service header and the session headers through callContainer, never wx.request', async () => {
+    const { api, wx, session } = cloud();
+    session.setHouseholdId('h-1');
+
+    await expect(api.request({ path: '/dishes' })).resolves.toEqual({ ok: true, household: 'h-1' });
+
+    expect(wx.requests).toHaveLength(0);
+    expect(wx.containerCalls.map((c) => [c.config.env, c.path, c.method])).toEqual([
+      ['family-meal-env', '/auth/login', 'POST'],
+      ['family-meal-env', '/dishes', 'GET'],
+    ]);
+    expect(nth(wx.containerCalls, 1).header).toEqual({
+      Authorization: 'Bearer token-1', 'X-Household-Id': 'h-1', 'X-WX-SERVICE': 'family-meal',
+    });
+    expect(nth(wx.containerCalls, 0).header).toEqual({ 'X-WX-SERVICE': 'family-meal' });
+  });
+
+  it('logs in again on 401 the same way as over wx.request', async () => {
+    const { api, wx, server, session } = cloud();
+    session.setToken('stale');
+    server.validToken = 'fresh-but-unknown';
+
+    await expect(api.request({ path: '/dishes' })).resolves.toEqual({ ok: true, household: null });
+    expect(wx.loginCalls).toBe(1);
+    expect(wx.containerCalls.map((c) => c.path)).toEqual(['/dishes', '/auth/login', '/dishes']);
+  });
+
+  it('reports a cold-start timeout (errCode 102002) as a NetworkError with a readable message', async () => {
+    const { api } = cloud(() => ({ fail: 'cloud.callContainer:fail Error: errCode: 102002', errCode: 102002 }));
+    const error = await api.request({ path: '/healthz/db', auth: false }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(NetworkError);
+    expect((error as Error).message).toBe('服务启动中，请稍后重试');
+  });
+
+  it('keeps WeChat\'s message for other container failures', async () => {
+    const { api } = cloud(() => ({ fail: 'cloud.callContainer:fail Error: errCode: -501000 Path access permission error', errCode: -501000 }));
+    await expect(api.request({ path: '/x', auth: false })).rejects.toThrow('Path access permission error');
+  });
+
+  it('fails with a NetworkError instead of crashing when the base library has no callContainer', async () => {
+    const wx = new FakeWx(new FakeServer().handle);
+    const api = createApiClient({
+      wx: { request: (o) => wx.request(o), login: (o) => wx.login(o) },
+      session: new SessionStore(new MemoryStorage()),
+      target: () => container,
+    });
+    await expect(api.request({ path: '/x', auth: false })).rejects.toBeInstanceOf(NetworkError);
+    expect(wx.requests).toHaveLength(0);
   });
 });

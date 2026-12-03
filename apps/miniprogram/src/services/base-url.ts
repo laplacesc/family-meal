@@ -1,11 +1,18 @@
 // Dependency-free and erasable-syntax only: scripts/build.mjs imports this file directly
-// (Node type stripping), so build time and run time apply the same URL rules.
+// (Node type stripping), so build time and run time apply the same rules.
 
 export type EnvVersion = 'develop' | 'trial' | 'release';
 
+/** Where requests go: a URL (developer tools, local server) or a WeChat Cloud Run service via callContainer. */
+export type ApiTarget =
+  | { kind: 'url'; baseUrl: string }
+  | { kind: 'container'; env: string; service: string };
+
 export interface ApiEndpoints {
-  /** HTTPS base URL for trial and release; empty string when not set at build time. */
-  apiBaseUrl: string;
+  /** Cloud Run environment ID for trial and release; empty string when not set at build time. */
+  cloudEnv: string;
+  /** Cloud Run service name for trial and release; empty string when not set at build time. */
+  cloudService: string;
   /** Base URL inside the developer tools (`envVersion === 'develop'`), usually the local server. */
   devApiBaseUrl: string;
 }
@@ -18,44 +25,38 @@ export class ConfigError extends Error {
 }
 
 const BASE_URL_PATTERN = /^(https?):\/\/([^/:?#@\s]+)(?::\d{1,5})?(?:\/[^?#\s]*)?$/;
-/** Public DNS name with an alphabetic TLD: rejects IP literals, `localhost` and dotless intranet names. */
-const PUBLIC_HOST_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/;
+/** Cloud Run environment IDs and service names: lower-case letters, digits and hyphens. */
+const CLOUD_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
-function parseBaseUrl(raw: string): { protocol: string; host: string; url: string } {
+/** Developer-tools base URL; plain HTTP to a local server is allowed here only. */
+export function checkDevBaseUrl(raw: string): string {
   const url = raw.trim().replace(/\/+$/, '');
-  const match = BASE_URL_PATTERN.exec(url);
-  const protocol = match?.[1];
-  const host = match?.[2];
-  if (protocol === undefined || host === undefined) {
+  if (!BASE_URL_PATTERN.test(url)) {
     throw new ConfigError(`接口地址格式不正确：${raw}`);
-  }
-  return { protocol, host: host.toLowerCase().replace(/\.$/, ''), url };
-}
-
-/** Trial/release base URL: HTTPS on a public domain name, as WeChat server domains require. */
-export function checkReleaseBaseUrl(raw: string): string {
-  const { protocol, host, url } = parseBaseUrl(raw);
-  if (protocol !== 'https') {
-    throw new ConfigError(`体验版和正式版的接口地址必须使用 HTTPS：${raw}`);
-  }
-  if (!PUBLIC_HOST_PATTERN.test(host) || host.endsWith('.localhost')) {
-    throw new ConfigError(`体验版和正式版的接口地址必须是公网域名，不能是本机、IP 或内网主机名：${raw}`);
   }
   return url;
 }
 
-/** Developer-tools base URL; plain HTTP to a local server is allowed here only. */
-export function checkDevBaseUrl(raw: string): string {
-  return parseBaseUrl(raw).url;
+/** A Cloud Run environment ID or service name, as `label` for the error message. */
+export function checkCloudName(raw: string, label: string): string {
+  const value = raw.trim();
+  if (!CLOUD_NAME_PATTERN.test(value)) {
+    throw new ConfigError(`${label}格式不正确：${raw}`);
+  }
+  return value;
 }
 
-/** Picks the base URL for the running build; trial/release never fall back to the development address. */
-export function resolveApiBaseUrl(envVersion: EnvVersion, endpoints: ApiEndpoints): string {
+/** Picks where the running build sends requests; trial/release never fall back to the development address. */
+export function resolveApiTarget(envVersion: EnvVersion, endpoints: ApiEndpoints): ApiTarget {
   if (envVersion === 'develop') {
-    return checkDevBaseUrl(endpoints.devApiBaseUrl);
+    return { kind: 'url', baseUrl: checkDevBaseUrl(endpoints.devApiBaseUrl) };
   }
-  if (endpoints.apiBaseUrl.trim() === '') {
-    throw new ConfigError('未配置线上接口地址：构建体验版或正式版时请设置 MP_API_BASE_URL');
+  if (endpoints.cloudEnv.trim() === '' || endpoints.cloudService.trim() === '') {
+    throw new ConfigError('未配置云托管环境：构建体验版或正式版时请设置 MP_CLOUD_ENV 和 MP_CLOUD_SERVICE');
   }
-  return checkReleaseBaseUrl(endpoints.apiBaseUrl);
+  return {
+    kind: 'container',
+    env: checkCloudName(endpoints.cloudEnv, '云托管环境 ID'),
+    service: checkCloudName(endpoints.cloudService, '云托管服务名'),
+  };
 }

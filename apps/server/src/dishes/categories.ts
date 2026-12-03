@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   DISH_CATEGORIES_MAX,
   ERROR_CODES,
@@ -124,9 +125,9 @@ export function registerDishCategoryRoutes(app: FastifyInstance, { db, checker, 
         .where(eq(dishCategories.householdId, householdId));
       if (existing.length >= DISH_CATEGORIES_MAX) throw conflict(`最多 ${DISH_CATEGORIES_MAX} 个分类`);
       const sortOrder = Math.max(-1, ...existing.map(row => row.sortOrder)) + 1;
-      const [row] = await tx.insert(dishCategories).values({ householdId, name, sortOrder })
-        .returning({ id: dishCategories.id, name: dishCategories.name });
-      return { ...row!, dishCount: 0 };
+      const id = randomUUID();
+      await tx.insert(dishCategories).values({ id, householdId, name, sortOrder });
+      return { id, name, dishCount: 0 };
     });
     return reply.code(201).send(created);
   });
@@ -163,11 +164,11 @@ export function registerDishCategoryRoutes(app: FastifyInstance, { db, checker, 
     const renamed: DishCategory = await db.transaction(async tx => {
       await lockHousehold(tx, householdId);
       await requireUniqueName(tx, householdId, name, id);
-      const [row] = await tx.update(dishCategories).set({ name })
-        .where(and(eq(dishCategories.householdId, householdId), eq(dishCategories.id, id)))
-        .returning({ id: dishCategories.id, name: dishCategories.name });
-      if (!row) throw categoryNotFound();
-      return { ...row, dishCount: await countDishes(tx, householdId, id) };
+      // FOUND_ROWS: a rename to the same name still counts as matched.
+      const [result] = await tx.update(dishCategories).set({ name })
+        .where(and(eq(dishCategories.householdId, householdId), eq(dishCategories.id, id)));
+      if (result.affectedRows === 0) throw categoryNotFound();
+      return { id, name, dishCount: await countDishes(tx, householdId, id) };
     });
     return renamed;
   });

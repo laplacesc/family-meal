@@ -6,7 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app';
-import { dishes, dishRevisions, notificationOutbox, orderItems } from '../src/db/schema';
+import { dishes, dishRevisions, meals, notificationOutbox, orderItems } from '../src/db/schema';
 import { registerHouseholdRoutes } from '../src/households/routes';
 import { expirePendingMeals, hasActiveMeals, registerMealRoutes } from '../src/meals/routes';
 import { testDb } from './fixtures/database';
@@ -55,13 +55,12 @@ const call = (who: Member, householdId: string, method: 'GET' | 'POST' | 'PUT' |
   app.inject({ method, url, payload, headers: { authorization: `Bearer ${who.token}`, 'x-household-id': householdId } });
 
 async function insertDish(householdId: string, authorId: string, name: string, listing: 'listed' | 'unlisted' = 'listed') {
-  const [dish] = await db.insert(dishes).values({ householdId, authorId, listing }).returning();
-  const [revision] = await db
-    .insert(dishRevisions)
-    .values({ householdId, dishId: dish!.id, name, ingredients: [], steps: [], status: 'approved' })
-    .returning();
-  await db.update(dishes).set({ publishedRevisionId: revision!.id, latestRevisionId: revision!.id }).where(eq(dishes.id, dish!.id));
-  return dish!.id;
+  const dishId = crypto.randomUUID();
+  const revisionId = crypto.randomUUID();
+  await db.insert(dishes).values({ id: dishId, householdId, authorId, listing });
+  await db.insert(dishRevisions).values({ id: revisionId, householdId, dishId, name, ingredients: [], steps: [], status: 'approved' });
+  await db.update(dishes).set({ publishedRevisionId: revisionId, latestRevisionId: revisionId }).where(eq(dishes.id, dishId));
+  return dishId;
 }
 
 /** Household with cooks `chef` and `chef2`, plain members `mom` and `kid`, and dishes 红烧肉 / 番茄蛋汤 / 旧菜. */
@@ -170,6 +169,70 @@ describe('initiating and claiming', () => {
     expect((await act(ctx.mom, ctx, meal.id, 'withdraw')).statusCode).toBe(409);
     const other = (await initiate(ctx.mom, ctx, { date: '2026-03-03', slot: 'dinner' })).json<MealView>();
     expect((await act(ctx.mom, ctx, other.id, 'withdraw')).json<MealView>().status).toBe('cancelled');
+  });
+});
+
+describe('a pending meal past its time before the tick has run', () => {
+  const PAST_DINNER = new Date('2026-03-01T10:31:00Z');
+
+  /** A pending dinner with one order, then the clock moves past 18:30 without any tick. */
+  async function overdue() {
+    const ctx = await setup();
+    const meal = (await initiate(ctx.mom, ctx)).json<MealView>();
+    await addItem(ctx.kid, ctx, meal.id, ctx.pork);
+    clock = PAST_DINNER;
+    return { ctx, meal };
+  }
+
+  it('reads as expired and as history from every endpoint', async () => {
+    const { ctx, meal } = await overdue();
+    const list = (await call(ctx.mom, ctx.householdId, 'GET', '/meals')).json<MealListResponse>();
+    expect(list.meals).toEqual([expect.objectContaining({ id: meal.id, status: 'expired' })]);
+    const home = (await call(ctx.mom, ctx.householdId, 'GET', '/meals/home')).json<HomeSummaryResponse>();
+    expect(home.next).toBeNull();
+    expect(home.cooking).toEqual([]);
+    const detail = (await call(ctx.mom, ctx.householdId, 'GET', `/meals/${meal.id}`)).json<MealDetail>();
+    expect(detail.status).toBe('expired');
+    // Nothing was written: the stored row is still pending until a tick lands.
+    const [row] = await db.select().from(meals).where(eq(meals.id, meal.id));
+    expect(row!.status).toBe('pending_claim');
+  });
+
+  it('keeps a still-future pending meal and an open meal upcoming next to the overdue one', async () => {
+    const { ctx, meal } = await overdue();
+    const later = (await initiate(ctx.mom, ctx, { date: '2026-03-02', slot: 'dinner' })).json<MealView>();
+    const list = (await call(ctx.mom, ctx.householdId, 'GET', '/meals')).json<MealListResponse>();
+    expect(list.meals.map(m => [m.id, m.status])).toEqual([[later.id, 'pending_claim'], [meal.id, 'expired']]);
+    const home = (await call(ctx.mom, ctx.householdId, 'GET', '/meals/home')).json<HomeSummaryResponse>();
+    expect(home.next).toMatchObject({ id: later.id });
+  });
+
+  it('refuses to claim, order into or withdraw it', async () => {
+    const { ctx, meal } = await overdue();
+    expect((await act(ctx.chef, ctx, meal.id, 'claim')).statusCode).toBe(409);
+    expect((await addItem(ctx.mom, ctx, meal.id, ctx.soup)).statusCode).toBe(409);
+    expect((await act(ctx.mom, ctx, meal.id, 'withdraw')).statusCode).toBe(409);
+    const open = await call(ctx.chef, ctx.householdId, 'POST', '/meals/open', { date: DATE, slot: 'dinner' });
+    expect([open.statusCode, open.json().error?.code]).toEqual([422, ERROR_CODES.VALIDATION_FAILED]);
+  });
+
+  it('frees the slot for a new meal, which writes the old one down as expired', async () => {
+    const { ctx, meal } = await overdue();
+    // Keeps the old one expired and creates a later one for the same slot.
+    const fresh = await initiate(ctx.mom, ctx, { date: DATE, slot: 'dinner', time: '21:00' });
+    expect(fresh.statusCode).toBe(201);
+    expect(fresh.json<MealView>().id).not.toBe(meal.id);
+    const [old] = await db.select().from(meals).where(eq(meals.id, meal.id));
+    expect(old!.status).toBe('expired');
+  });
+
+  it('delivers the expiry notification only once a tick runs, and only once', async () => {
+    const { ctx } = await overdue();
+    expect(await outbox(ctx.mom.id, 'meal_cancelled')).toHaveLength(0);
+    expect(await expirePendingMeals(db, PAST_DINNER)).toBeGreaterThanOrEqual(1);
+    expect(await expirePendingMeals(db, PAST_DINNER)).toBe(0);
+    expect(await outbox(ctx.mom.id, 'meal_cancelled')).toHaveLength(1);
+    expect(await outbox(ctx.kid.id, 'meal_cancelled')).toHaveLength(1);
   });
 });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ERROR_CODES, reviewBodySchema } from '@family-meal/shared';
 import type { Review } from '@family-meal/shared';
 import { and, desc, eq } from 'drizzle-orm';
@@ -5,6 +6,7 @@ import type { SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client';
+import { isDuplicateKey } from '../db/errors';
 import { dishes, meals, orderItems, reviews, users } from '../db/schema';
 import { AppError } from '../errors';
 import { notFound } from '../households/access';
@@ -99,13 +101,19 @@ export function registerReviewRoutes(app: FastifyInstance, { db, checker, access
     if (item.status !== 'completed') throw new AppError(409, ERROR_CODES.CONFLICT, '开饭后才能评价');
     const text = await cleanText(request.user.openid, body.text);
     const at = now();
-    const [created] = await db
-      .insert(reviews)
-      .values({ householdId, orderItemId: id, dishId: item.dishId, authorId: request.user.id, rating: body.rating, text, createdAt: at, updatedAt: at })
-      .onConflictDoNothing({ target: reviews.orderItemId })
-      .returning({ id: reviews.id });
-    if (!created) throw new AppError(409, ERROR_CODES.CONFLICT, '已评价过，可编辑已有评价');
-    return reply.code(201).send(await loadReview(householdId, created.id));
+    const reviewId = randomUUID();
+    try {
+      await db.insert(reviews).values({
+        id: reviewId, householdId, orderItemId: id, dishId: item.dishId, authorId: request.user.id,
+        rating: body.rating, text, createdAt: at, updatedAt: at,
+      });
+    } catch (error) {
+      if (isDuplicateKey(error, 'reviews_order_item_id_unique')) {
+        throw new AppError(409, ERROR_CODES.CONFLICT, '已评价过，可编辑已有评价');
+      }
+      throw error;
+    }
+    return reply.code(201).send(await loadReview(householdId, reviewId));
   });
 
   app.put('/reviews/:id', guard, async (request): Promise<Review> => {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ERROR_CODES } from '@family-meal/shared';
 import type { HouseholdMember, HouseholdSummary, InviteCreated, InvitePreview, LoginResponse } from '@family-meal/shared';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
@@ -27,7 +28,7 @@ let dutyChecks: { householdId: string; userId: string; locked: boolean }[];
 
 async function isLockedByOther(householdId: string) {
   try {
-    await db.select().from(households).where(eq(households.id, householdId)).for('no key update', { noWait: true });
+    await db.select().from(households).where(eq(households.id, householdId)).for('update', { noWait: true });
     return false;
   } catch {
     return true;
@@ -238,9 +239,10 @@ describe('PUT /me avatar (3.3)', () => {
     const { owner, member, household, token } = await pair(`avatar-${verdict}`);
     const traceId = `avatar-${verdict}`;
     const objectKey = `avatars/${owner.id}/image.png`;
-    const [avatar] = await db.insert(images).values({ ownerId: owner.id, purpose: 'avatar', objectKey, traceId, checkStatus: 'checking' }).returning();
+    const avatar = { id: randomUUID() };
+    await db.insert(images).values({ id: avatar.id, ownerId: owner.id, purpose: 'avatar', objectKey, traceId, checkStatus: 'checking' });
     const avatarUrl = `https://fake-bucket.cos.test/${objectKey}?signed=1`;
-    const result = await call(owner, 'PUT', '/me', { nickname: '阿爸', avatarImageId: avatar!.id });
+    const result = await call(owner, 'PUT', '/me', { nickname: '阿爸', avatarImageId: avatar.id });
     expect(result.statusCode).toBe(200);
     expect(result.json()).toEqual({ id: owner.id, nickname: '阿爸', avatarUrl });
     expect((await login(`owner-avatar-${verdict}`)).response.user.avatarUrl).toBe(avatarUrl);
@@ -267,11 +269,12 @@ describe('PUT /me avatar (3.3)', () => {
 
   it('rejects an unfinished upload, a dish image, and another user’s avatar without changing the profile', async () => {
     const { owner, member, household } = await pair('avatar-invalid');
-    const uploaded = await db.insert(images).values([
-      { ownerId: owner.id, purpose: 'avatar', objectKey: 'uploading' },
-      { ownerId: owner.id, householdId: household.id, purpose: 'dish', objectKey: 'dish', checkStatus: 'pass' },
-      { ownerId: member.id, purpose: 'avatar', objectKey: 'other-avatar', checkStatus: 'pass' },
-    ]).returning({ id: images.id });
+    const uploaded = [
+      { id: randomUUID(), ownerId: owner.id, purpose: 'avatar' as const, objectKey: 'uploading' },
+      { id: randomUUID(), ownerId: owner.id, householdId: household.id, purpose: 'dish' as const, objectKey: 'dish', checkStatus: 'pass' as const },
+      { id: randomUUID(), ownerId: member.id, purpose: 'avatar' as const, objectKey: 'other-avatar', checkStatus: 'pass' as const },
+    ];
+    await db.insert(images).values(uploaded);
     for (const { id: avatarImageId } of uploaded) {
       const response = await call(owner, 'PUT', '/me', { nickname: '新昵称', avatarImageId });
       expect(response.statusCode).toBe(422);

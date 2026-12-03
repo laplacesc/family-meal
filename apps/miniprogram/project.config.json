@@ -1,7 +1,7 @@
 {
   "description": "家常饭。开发者工具加载 pnpm build / pnpm watch 生成的 dist/；AppID 与“不校验合法域名”写在 project.private.config.json（不入库）。",
   "projectname": "家常饭",
-  "appid": "touristappid",
+  "appid": "wxcde85a03c13c5795",
   "compileType": "miniprogram",
   "miniprogramRoot": "dist/",
   "setting": {

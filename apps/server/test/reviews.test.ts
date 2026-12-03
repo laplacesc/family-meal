@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ERROR_CODES } from '@family-meal/shared';
 import type { HouseholdSummary, LoginResponse, Review } from '@family-meal/shared';
 import type { FastifyInstance } from 'fastify';
@@ -62,30 +63,28 @@ async function setup() {
   const invite = await call(owner, household.id, 'POST', `/households/${household.id}/invites`);
   const { token } = invite.json<{ token: string }>();
   await app.inject({ method: 'POST', url: `/invites/${token}/join`, headers: { authorization: `Bearer ${eater.token}` } });
-  const [dish] = await db.insert(dishes).values({ householdId: household.id, authorId: owner.id }).returning();
-  const [meal] = await db
-    .insert(meals)
-    .values({
-      householdId: household.id,
-      date: '2026-03-01',
-      slot: 'dinner',
-      expectedAt: new Date('2026-03-01T10:30:00Z'),
-      status: 'served',
-      initiatorId: eater.id,
-      cookId: owner.id,
-    })
-    .returning();
-  return { owner, eater, householdId: household.id, dishId: dish!.id, mealId: meal!.id };
+  const dishId = randomUUID();
+  const mealId = randomUUID();
+  await db.insert(dishes).values({ id: dishId, householdId: household.id, authorId: owner.id });
+  await db.insert(meals).values({
+    id: mealId,
+    householdId: household.id,
+    date: '2026-03-01',
+    slot: 'dinner',
+    expectedAt: new Date('2026-03-01T10:30:00Z'),
+    status: 'served',
+    initiatorId: eater.id,
+    cookId: owner.id,
+  });
+  return { owner, eater, householdId: household.id, dishId, mealId };
 }
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
 async function orderItem(s: Setup, orderer: Member, status: 'submitted' | 'accepted' | 'rejected' | 'completed' = 'completed') {
-  const [item] = await db
-    .insert(orderItems)
-    .values({ householdId: s.householdId, mealId: s.mealId, dishId: s.dishId, ordererId: orderer.id, status })
-    .returning();
-  return item!.id;
+  const id = randomUUID();
+  await db.insert(orderItems).values({ id, householdId: s.householdId, mealId: s.mealId, dishId: s.dishId, ordererId: orderer.id, status });
+  return id;
 }
 
 const review = (s: Setup, who: Member, itemId: string, payload: object) =>

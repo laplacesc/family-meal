@@ -8,19 +8,18 @@
     "test": "vitest run",
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "start": "node dist/main.js",
-    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node24 --packages=external --alias:@family-meal/shared=../../packages/shared/src/index.ts --outfile=dist/main.js",
-    "db:generate": "drizzle-kit generate && node scripts/unqualify-public.mjs",
+    "build": "esbuild src/main.ts src/db/migrate-cli.ts --bundle --platform=node --format=esm --target=node24 --packages=external --alias:@family-meal/shared=../../packages/shared/src/index.ts --outdir=dist --entry-names=[name]",
+    "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate-cli.ts"
   },
   "dependencies": {
     "@family-meal/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
-    "pg": "^8.23.1",
+    "mysql2": "^3.26.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15"
