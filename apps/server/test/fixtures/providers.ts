@@ -1,4 +1,4 @@
-import type { ObjectStorage } from '../../src/providers/cos';
+import type { ObjectStorage } from '../../src/providers/cloud-storage';
 import type {
   ContentChecker,
   ContentScene,
@@ -45,14 +45,16 @@ export class FakeContentChecker implements ContentChecker {
 }
 
 export class FakeObjectStorage implements ObjectStorage {
-  createUpload(key: string, contentType: string): { url: string; fields: Record<string, string> } {
-    return { url: 'https://fake-bucket.cos.test', fields: { key, 'Content-Type': contentType } };
-  }
-
+  /** Objects the fake bucket holds; any key not listed looks like a 1 KB JPEG. */
+  readonly heads = new Map<string, { contentLength: number; contentType: string } | null>();
   readonly deleted: string[] = [];
 
   signedGet(key: string): string {
     return `https://fake-bucket.cos.test/${key}?signed=1`;
+  }
+
+  headObject(key: string): Promise<{ contentLength: number; contentType: string } | null> {
+    return Promise.resolve(this.heads.has(key) ? this.heads.get(key)! : { contentLength: 1024, contentType: 'image/jpeg' });
   }
 
   delete(key: string): Promise<void> {

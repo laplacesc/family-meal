@@ -11,10 +11,14 @@ const configSchema = z.object({
   WECHAT_APP_SECRET: required,
   // Only for message push to a public URL; Cloud Run's internal push carries no signature (design D10).
   WECHAT_EVENTS_TOKEN: required.optional(),
-  COS_BUCKET: required.regex(/^[a-z0-9-]+-\d+$/),
-  COS_REGION: required.regex(/^[a-z0-9-]+$/),
-  COS_SECRET_ID: required,
-  COS_SECRET_KEY: required,
+  // WeChat Cloud Run object storage bucket; credentials come from the open API at runtime.
+  CLOUD_STORAGE_BUCKET: required.regex(/^[a-z0-9-]+-\d+$/),
+  CLOUD_STORAGE_REGION: required.regex(/^[a-z0-9-]+$/),
+  // Local development only: `getauth` answers inside Cloud Run, so a static key pair stands in elsewhere.
+  CLOUD_STORAGE_SECRET_ID: required.optional(),
+  CLOUD_STORAGE_SECRET_KEY: required.optional(),
+  // Cloud Run sets http:// so WeChat APIs stay inside the container's open-API sidecar.
+  WECHAT_API_BASE: z.url().default('https://api.weixin.qq.com').transform(value => value.replace(/\/+$/, '')),
   WECHAT_TEMPLATE_ORDER_REJECTED: required,
   WECHAT_TEMPLATE_MEAL_TIME_CHANGED: required,
   WECHAT_TEMPLATE_MEAL_CANCELLED: required,

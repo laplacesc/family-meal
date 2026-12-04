@@ -23,7 +23,7 @@ import { dishCategories, households, images, invites, memberships, sessions, use
 import { imageVisibleUrl } from '../dishes/images';
 import type { ImageRow } from '../dishes/images';
 import { AppError } from '../errors';
-import type { ObjectStorage } from '../providers/cos';
+import type { ObjectStorage } from '../providers/cloud-storage';
 import { WechatError } from '../providers/wechat';
 import type { ContentChecker, WechatAuth } from '../providers/wechat';
 import { SESSION_TTL_MS, buildAccess, hashToken, notFound } from './access';

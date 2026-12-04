@@ -3,7 +3,7 @@ import { and, eq, inArray, lte, notExists, sql } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { users } from '../db/schema';
 import type { Tx } from '../households/locking';
-import type { ObjectStorage } from '../providers/cos';
+import type { ObjectStorage } from '../providers/cloud-storage';
 import type { ContentChecker } from '../providers/wechat';
 import { dishes, dishRevisionImages, dishRevisions, images } from './schema';
 

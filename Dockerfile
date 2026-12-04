@@ -1,6 +1,6 @@
 # WeChat Cloud Run image for the API (apps/server). The pipeline builds it from the repository root, which it needs
 # for the pnpm workspace; locally: `docker build -t family-meal-server .`
-# Serves on $PORT (80). `node dist/migrate-cli.js` with DATABASE_URL set applies drizzle/ migrations; run them before
+# Serves on $PORT (3000). `node dist/migrate-cli.js` with DATABASE_URL set applies drizzle/ migrations; run them before
 # releasing a version, never at container start (design D11).
 
 FROM node:24-slim AS build
@@ -20,12 +20,12 @@ RUN pnpm --filter @family-meal/server build \
   && cp -r apps/server/dist apps/server/drizzle /out/
 
 FROM node:24-slim
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=80 TZ=UTC
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 TZ=UTC NODE_EXTRA_CA_CERTS=/app/cert/certificate.crt
 WORKDIR /app
 COPY --from=build /out/node_modules node_modules
 COPY --from=build /out/package.json package.json
 COPY --from=build /out/dist dist
 COPY --from=build /out/drizzle drizzle
 USER node
-EXPOSE 80
+EXPOSE 3000
 CMD ["node", "dist/main.js"]

@@ -23,13 +23,12 @@ export type ImageCheckStatus = 'uploading' | 'checking' | 'pass' | 'blocked';
 /** POST /uploads. `dish` needs X-Household-Id and cook duty; `avatar` only a login. */
 export const createUploadBodySchema = z.object({
   purpose: z.enum(IMAGE_PURPOSES),
-  contentType: z.enum(IMAGE_CONTENT_TYPES),
 });
 
-/** POST /uploads → 201. Send the file with `wx.uploadFile({url, formData: fields, name: 'file'})`, then POST /uploads/:imageId/complete. */
+/** POST /uploads → 201. Upload the file to `cloudPath` with `wx.cloud.uploadFile`, then POST /uploads/:imageId/complete. */
 export interface UploadTicket {
   imageId: string;
-  upload: { url: string; fields: Record<string, string> };
+  cloudPath: string;
 }
 
 /** POST /uploads/:id/complete → 200 and GET /uploads/:id → 200 (uploader only). */

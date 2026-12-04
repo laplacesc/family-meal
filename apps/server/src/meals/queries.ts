@@ -5,7 +5,7 @@ import type { SQL } from 'drizzle-orm';
 import type { Database } from '../db/client';
 import { memberships, users } from '../db/schema';
 import { dishes, dishRevisionImages, dishRevisions, images } from '../dishes/schema';
-import type { ObjectStorage } from '../providers/cos';
+import type { ObjectStorage } from '../providers/cloud-storage';
 import { AppError } from '../errors';
 import { notFound } from '../households/access';
 import { lockOpenHousehold } from '../households/locking';

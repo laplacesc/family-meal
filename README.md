@@ -37,13 +37,14 @@ docker tag docker.m.daocloud.io/library/mysql:8.0 mysql:8.0
 | `DATABASE_URL` | 本地为 `mysql://root:mysql@127.0.0.1:33069/family_meal`；库的字符集必须是 `utf8mb4`、排序规则 `utf8mb4_bin`，否则 `db:migrate` 拒绝执行 |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序后台「开发管理 → 开发设置」 |
 | `WECHAT_EVENTS_TOKEN` | 可选。只在消息推送到公网地址时用于校验签名；云托管内网推送不带签名，不需要它 |
-| `COS_BUCKET` | 私有桶名，带 APPID 后缀，如 `family-meal-1250000000` |
-| `COS_REGION` | 如 `ap-shanghai` |
-| `COS_SECRET_ID` / `COS_SECRET_KEY` | 只需 `cos:PostObject`、`cos:GetObject` 与 `cos:DeleteObject`（清理未使用图片）权限的子账号密钥 |
+| `CLOUD_STORAGE_BUCKET` | 云托管「存储配置」里的桶名，形如 `6661-family-meal-d5gkkxec7d90fd16f-1250000000` |
+| `CLOUD_STORAGE_REGION` | 同一页的地域，如 `ap-shanghai` |
+| `CLOUD_STORAGE_SECRET_ID` / `CLOUD_STORAGE_SECRET_KEY` | 可选，成对提供时直接用这对密钥签名，不再调开放接口；不填则用开放接口下发的临时密钥 |
+| `WECHAT_API_BASE` | 可选，默认 `https://api.weixin.qq.com`；开启「开放接口服务」后必须设为 `http://api.weixin.qq.com` |
 | `WECHAT_TEMPLATE_*` | 五个订阅消息模板 ID：拒单、改时间、取消、开饭、认领 |
 | `WECHAT_TEMPLATE_FIELDS` | 模板关键词到通知字段的 JSON 映射，格式和可用字段见 `.env.example`；关键词不对时服务拒绝启动 |
 
-COS 桶须为私有读写、**不开启版本控制**，并开启「阻止公共访问」：上传表单带 `x-cos-forbid-overwrite`，版本控制下该字段无效，审核通过的图片就可能被覆盖。
+存储用云托管自带的对象存储（底层 COS，私有读写，桶由平台创建）。默认用开放接口 `/_/cos/getauth` 取临时密钥，过期前自动续；线上若成对配置 `CLOUD_STORAGE_SECRET_ID`/`_KEY`，则直接用该 CAM 子账号签名（当前过渡方案）。本地开发两者都没有时上传不可用，其余功能正常。
 
 ### 小程序
 

@@ -14,7 +14,8 @@
 ## 前置条件
 
 - 小程序已完成主体认证，可以使用订阅消息与内容安全接口。
-- 腾讯云 COS 私有桶：**不开启版本控制**，开启「阻止公共访问」；子账号只授予该桶的 `cos:PostObject`、`cos:GetObject` 与 `cos:DeleteObject`（定时清理 24 小时内未被引用的上传）。图片由小程序直传，不经过服务。
+- 云托管对象存储：桶由平台创建（「存储配置」页可查桶名、地域和 CDN 域名），权限保持默认的「仅创建者可读写」。小程序用 `wx.cloud.uploadFile` 直传，服务端用临时密钥签名读取和清理，不经过服务的上传带宽。
+- 开放接口服务（[控制台 → 开放接口服务](https://cloud.weixin.qq.com/cloudrun/openapi)）**开启**，并在「微信令牌权限」里加入 `/_/cos/getauth`（拉取存储临时密钥）、`/wxa/media_check_async`、`/cgi-bin/message/subscribe/send`。开启后容器内到微信接口的旁加载只支持 HTTP 和 32 MiB 请求体，所以 `WECHAT_API_BASE` 必须设为 `http://api.weixin.qq.com`；每个版本在开启前后固定，改动后要重新发布版本。旁加载对 `POST /cgi-bin/stable_token` 返回 502，服务端取 token 走 `GET /cgi-bin/token`。
 - 本机：Docker（含 buildx）、Node.js 24+、pnpm 12。
 
 ## 1. 数据库
@@ -50,10 +51,13 @@ CREATE DATABASE family_meal CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 |---|---|
 | `DATABASE_URL` | `mysql://<用户>:<密码>@<MySQL 内网地址>:3306/family_meal`，内网地址见 MySQL 页「网络信息」 |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序后台「开发管理 → 开发设置」 |
-| `COS_*` | 见前置条件 |
+| `CLOUD_STORAGE_BUCKET` / `CLOUD_STORAGE_REGION` | 云托管「存储配置」 |
+| `WECHAT_API_BASE` | `http://api.weixin.qq.com`（开放接口服务开启时） |
 | `WECHAT_TEMPLATE_*` / `WECHAT_TEMPLATE_FIELDS` | 见第 4 步 |
 
-不需要设置 `HOST` / `PORT`（镜像里已设为 `0.0.0.0:3000`，控制台的容器端口也填 3000；容器以非 root 运行，绑 80 会报 `EACCES`），也不需要 `WECHAT_EVENTS_TOKEN`（内网推送不带签名）。**「开放接口服务」必须保持关闭**：开启后它会劫持容器内到 `api.weixin.qq.com` 的流量并换成自签证书，`jscode2session` 会因 `DEPTH_ZERO_SELF_SIGNED_CERT` 失败，登录接口返回 503；关闭后要重新发布一个版本才生效。
+不需要设置 `HOST` / `PORT`（镜像里已设为 `0.0.0.0:3000`，控制台的容器端口也填 3000；容器以非 root 运行，绑 80 会报 `EACCES`），也不需要 `WECHAT_EVENTS_TOKEN`（内网推送不带签名）。开放接口服务开启后，HTTPS 会被自签证书接管，所以 `WECHAT_API_BASE` 用 HTTP；镜像已内置 `NODE_EXTRA_CA_CERTS=/app/cert/certificate.crt`（容器内存在），默认 HTTPS 基址也能工作，但旁加载仍是推荐路径。
+
+若临时密钥通道不可用，可成对设置 `CLOUD_STORAGE_SECRET_ID` / `CLOUD_STORAGE_SECRET_KEY`（CAM 子账号，策略需含两个桶的 `cos:PutObject`、`cos:GetObject`、`cos:HeadObject`、`cos:DeleteObject`），适配层会直接用静态密钥签名。
 
 ## 3. 构建与发布
 
@@ -87,12 +91,7 @@ docker run --rm --platform linux/amd64 \
 
 「设置 → 功能设置 → 基础库最低版本设置」：**2.23.0 及以上**，否则 `wx.cloud.callContainer` 不可用。
 
-服务器域名：callContainer 不需要配置 request 合法域名，但图片上传和展示仍走 COS：
-
-| 类型 | 域名 |
-|---|---|
-| uploadFile 合法域名 | `https://<COS_BUCKET>.cos.<COS_REGION>.myqcloud.com` |
-| downloadFile 合法域名 | 同上（`<image>` 加载签名 URL） |
+服务器域名：不需要配置 request 合法域名。`callContainer` 走微信内网；`wx.cloud.uploadFile` 走云托管存储的云调用通道，都不校验域名白名单。之前为 COS 直传加过的 `uploadFile`/`downloadFile` 域名可以删掉。
 
 **消息推送**：在[云托管控制台 → 设置 → 全局设置 → 消息推送](https://cloud.weixin.qq.com/cloudrun/settings/other)中选择环境 `family-meal-d5gkkxec7d90fd16f`、服务 `family-meal`，路径填 `/wechat/events`，数据格式选 **JSON**。保存时微信会发送 `{"action":"CheckContainerPath"}` 检测，服务返回 200 即通过。云托管的推送会覆盖小程序后台原来配置的服务器地址推送。
 
@@ -122,7 +121,7 @@ MP_CLOUD_ENV=<环境 ID> MP_CLOUD_SERVICE=<服务名> pnpm --filter @family-meal
 
 ## 5. 备份与恢复
 
-云托管 MySQL 不带备份。到[腾讯云数据库备份 DBS](https://console.cloud.tencent.com/dbs/overview)为这个实例建立每日备份计划，保留 14 天。用小程序账号登录腾讯云控制台（选「小程序公众号」方式扫码），才能看到云托管的实例。图片只在 COS，不在数据库备份里。
+云托管 MySQL 不带备份。到[腾讯云数据库备份 DBS](https://console.cloud.tencent.com/dbs/overview)为这个实例建立每日备份计划，保留 14 天。用小程序账号登录腾讯云控制台（选「小程序公众号」方式扫码），才能看到云托管的实例。图片只在云托管对象存储，不在数据库备份里。
 
 恢复：在 DBS 中把备份恢复到该实例的 `family_meal` 库，或恢复到一个新库后修改服务的 `DATABASE_URL` 再新建版本。
 

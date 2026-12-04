@@ -32,7 +32,8 @@ import type { Tx } from '../households/locking';
 import { requireCleanText } from '../households/moderation';
 import { after, decodeCursor, descendingKeys, encodeCursor, keyText } from '../pagination';
 import type { SortKey } from '../pagination';
-import type { ObjectStorage } from '../providers/cos';
+import { MAX_UPLOAD_BYTES } from '../providers/cloud-storage';
+import type { ObjectStorage } from '../providers/cloud-storage';
 import type { ContentChecker } from '../providers/wechat';
 import { dishLastOrderedAt, dishRatings } from '../reviews/aggregates';
 import { lockDishCategory, registerDishCategoryRoutes, requireDishCategory } from './categories';
@@ -90,7 +91,7 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
   });
 
   app.post('/uploads', { preHandler: access.requireUser }, async (request, reply) => {
-    const { purpose, contentType } = createUploadBodySchema.parse(request.body);
+    const { purpose } = createUploadBodySchema.parse(request.body);
     const id = randomUUID();
     let householdId: string | null = null;
     let objectKey = `users/${request.user.id}/avatars/${id}`;
@@ -100,15 +101,30 @@ export function registerDishRoutes(app: FastifyInstance, deps: DishRouteDeps) {
       householdId = request.household.householdId;
       objectKey = `households/${householdId}/dishes/${id}`;
     }
-    const upload = storage.createUpload(objectKey, contentType);
     await db.insert(images).values({ id, householdId, ownerId: request.user.id, purpose, objectKey, createdAt: now() });
-    const ticket: UploadTicket = { imageId: id, upload };
+    const ticket: UploadTicket = { imageId: id, cloudPath: objectKey };
     return reply.code(201).send(ticket);
   });
 
-  /** Idempotent: only the first call submits the image to media_check_async. */
+  /** Idempotent: only the first call checks the uploaded object and submits it to media_check_async. */
   app.post('/uploads/:id/complete', { preHandler: access.requireUser }, async request => {
     const id = uuidParam(request, 'id');
+    const [owned] = await db.select().from(images)
+      .where(and(eq(images.id, id), eq(images.ownerId, request.user.id)));
+    if (!owned) throw notFound();
+    if (owned.checkStatus === 'uploading') {
+      // The client uploads straight to storage, so the object is the only evidence the bytes exist.
+      const head = await storage.headObject(owned.objectKey);
+      // Cloud storage reports `application/octet-stream` for the extensionless keys we mint, so the
+      // content type is not evidence; `media_check_async` rejects non-images after completion.
+      const rejected = head === null
+        ? '图片尚未上传'
+        : head.contentLength > MAX_UPLOAD_BYTES ? '图片超过 5 MB' : null;
+      if (rejected !== null) {
+        await db.delete(images).where(eq(images.id, id));
+        throw invalid(rejected);
+      }
+    }
     const image = await db.transaction(async tx => {
       const [row] = await tx.select().from(images)
         .where(and(eq(images.id, id), eq(images.ownerId, request.user.id)))

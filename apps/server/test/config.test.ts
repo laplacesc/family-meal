@@ -3,7 +3,7 @@ import { loadConfig } from '../src/config';
 
 it('names missing settings without printing supplied secrets', () => {
   const load = () => loadConfig({ WECHAT_APP_SECRET: 'sensitive-value' });
-  expect(load).toThrow(/DATABASE_URL.*WECHAT_APP_ID.*COS_BUCKET.*WECHAT_TEMPLATE_MEAL_CLAIMED/);
+  expect(load).toThrow(/DATABASE_URL.*WECHAT_APP_ID.*CLOUD_STORAGE_BUCKET.*WECHAT_TEMPLATE_MEAL_CLAIMED/);
   expect(load).not.toThrow(/sensitive-value/);
 });
 

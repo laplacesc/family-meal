@@ -45,7 +45,7 @@ function fakeWechat(script: Record<string, Reply[]>) {
   };
 }
 
-const TOKEN = '/cgi-bin/stable_token';
+const TOKEN = '/cgi-bin/token';
 const MSG = '/wxa/msg_sec_check';
 const MEDIA = '/wxa/media_check_async';
 const SEND = '/cgi-bin/message/subscribe/send';
@@ -70,13 +70,10 @@ describe('access_token cache', () => {
 
     const tokenCalls = wx.callsTo(TOKEN);
     expect(tokenCalls).toHaveLength(1);
-    expect(tokenCalls[0]?.method).toBe('POST');
-    expect(tokenCalls[0]?.body).toEqual({
-      grant_type: 'client_credential',
-      appid: 'wx-app',
-      secret: 'super-secret-value',
-      force_refresh: false,
-    });
+    expect(tokenCalls[0]?.method).toBe('GET');
+    expect(tokenCalls[0]?.url.searchParams.get('grant_type')).toBe('client_credential');
+    expect(tokenCalls[0]?.url.searchParams.get('appid')).toBe('wx-app');
+    expect(tokenCalls[0]?.url.searchParams.get('secret')).toBe('super-secret-value');
     expect(wx.callsTo(MSG).map(call => call.url.searchParams.get('access_token'))).toEqual(['tok-1', 'tok-1']);
   });
 
@@ -98,7 +95,6 @@ describe('access_token cache', () => {
     await wx.contentChecker.checkText('o1', 2, 'c');
 
     expect(wx.callsTo(TOKEN)).toHaveLength(2);
-    expect(wx.callsTo(TOKEN)[1]?.body?.force_refresh).toBe(false);
     expect(wx.callsTo(MSG).map(call => call.url.searchParams.get('access_token'))).toEqual(['tok-1', 'tok-1', 'tok-2']);
   });
 
@@ -107,7 +103,7 @@ describe('access_token cache', () => {
 
     await expect(wx.contentChecker.checkText('o1', 2, 'a')).resolves.toBe(true);
 
-    expect(wx.callsTo(TOKEN).map(call => call.body?.force_refresh)).toEqual([false, true]);
+    expect(wx.callsTo(TOKEN)).toHaveLength(2);
     expect(wx.callsTo(MSG).map(call => call.url.searchParams.get('access_token'))).toEqual(['tok-1', 'tok-2']);
   });
 

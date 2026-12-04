@@ -156,13 +156,10 @@ const list = async (who: Caller, household: string, q?: string) => {
 describe('image upload and WeChat verdicts (4.2)', () => {
   it('issues a direct-upload ticket and submits the completed upload once', async () => {
     const { cook, household } = await kitchen('ticket');
-    const ticket = await call(cook, 'POST', '/uploads', { purpose: 'dish', contentType: 'image/png' }, household);
+    const ticket = await call(cook, 'POST', '/uploads', { purpose: 'dish' }, household);
     expect(ticket.statusCode).toBe(201);
-    const { imageId, upload } = ticket.json<UploadTicket>();
-    expect(upload).toEqual({
-      url: 'https://fake-bucket.cos.test',
-      fields: { key: `households/${household}/dishes/${imageId}`, 'Content-Type': 'image/png' },
-    });
+    const { imageId, cloudPath } = ticket.json<UploadTicket>();
+    expect(cloudPath).toBe(`households/${household}/dishes/${imageId}`);
     expect((await call(cook, 'GET', `/uploads/${imageId}`)).json<UploadStatus>()).toEqual({ imageId, status: 'uploading', url: null });
 
     const first = await call(cook, 'POST', `/uploads/${imageId}/complete`);
@@ -180,6 +177,19 @@ describe('image upload and WeChat verdicts (4.2)', () => {
       scene: 3,
       traceId: expect.any(String),
     });
+  });
+
+  it('rejects completion when the uploaded object is missing or too large', async () => {
+    const { cook, household } = await kitchen('complete-invalid');
+    const missing = (await call(cook, 'POST', '/uploads', { purpose: 'dish' }, household)).json<UploadTicket>();
+    storage.heads.set(missing.cloudPath, null);
+    const res = await call(cook, 'POST', `/uploads/${missing.imageId}/complete`);
+    expect(res.statusCode).toBe(422);
+    expect((await call(cook, 'GET', `/uploads/${missing.imageId}`)).statusCode).toBe(404);
+
+    const big = (await call(cook, 'POST', '/uploads', { purpose: 'dish' }, household)).json<UploadTicket>();
+    storage.heads.set(big.cloudPath, { contentLength: 6 * 1024 * 1024, contentType: 'image/jpeg' });
+    expect((await call(cook, 'POST', `/uploads/${big.imageId}/complete`)).statusCode).toBe(422);
   });
 
   it('keeps uploads private to their uploader', async () => {

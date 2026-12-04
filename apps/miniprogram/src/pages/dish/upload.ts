@@ -1,7 +1,7 @@
 import type { ImagePurpose, UploadStatus, UploadTicket } from '@family-meal/shared';
 import type { AppGlobal } from '../../app';
 
-/** Mirrors the server's COS policy limit (apps/server/src/providers/cos.ts). */
+/** Mirrors the server's per-object limit (apps/server/src/providers/cloud-storage.ts). */
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 const CONTENT_TYPE_BY_FORMAT: Record<string, string> = {
@@ -33,9 +33,9 @@ export function chooseImages(count: number): Promise<string[]> {
 }
 
 /**
- * Compresses (JPEG only), detects the content type, then runs the full direct-upload flow:
- * ticket → COS POST → complete. Resolves with the server's post-complete image status
- * (`checking` / `pass` / `blocked`).
+ * Compresses (JPEG only), detects the content type, then runs the full upload flow:
+ * ticket → `wx.cloud.uploadFile` to the returned cloudPath → complete. Resolves with the
+ * server's post-complete image status (`checking` / `pass` / `blocked`).
  */
 export async function uploadImage(filePath: string, purpose: ImagePurpose): Promise<UploadStatus> {
   const format = await imageFormat(filePath);
@@ -49,9 +49,9 @@ export async function uploadImage(filePath: string, purpose: ImagePurpose): Prom
   const ticket = await api.request<UploadTicket>({
     path: '/uploads',
     method: 'POST',
-    data: { purpose, contentType },
+    data: { purpose },
   });
-  await uploadToCos(ticket.upload, source);
+  await uploadToCloud(ticket.cloudPath, source);
   return api.request<UploadStatus>({ path: `/uploads/${ticket.imageId}/complete`, method: 'POST' });
 }
 
@@ -142,17 +142,16 @@ function fileSize(path: string): number {
   return stats.size;
 }
 
-function uploadToCos(upload: UploadTicket['upload'], filePath: string): Promise<void> {
+/** The base library below 2.23.0 has no Cloud Run storage support. */
+function uploadToCloud(cloudPath: string, filePath: string): Promise<void> {
+  if (!wx.cloud) return Promise.reject(new Error('当前微信版本不支持云存储上传，请升级微信'));
+  // The mini program runtime predates Promise.withResolvers.
   return new Promise((resolve, reject) => {
-    wx.uploadFile({
-      url: upload.url,
+    wx.cloud.uploadFile({
+      cloudPath,
       filePath,
-      name: 'file',
-      formData: upload.fields,
-      success: (result) => {
-        if (result.statusCode >= 200 && result.statusCode < 300) resolve();
-        else reject(new Error(`图片上传失败（HTTP ${result.statusCode}）`));
-      },
+      config: { env: __MP_CLOUD_ENV__ },
+      success: () => resolve(),
       fail: (error) => reject(new Error(error.errMsg || '图片上传失败')),
     });
   });

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const API_BASE = 'https://api.weixin.qq.com';
+const DEFAULT_API_BASE = 'https://api.weixin.qq.com';
 /** Refresh cached access_token this long before WeChat says it expires (design D9). */
 const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -46,6 +46,8 @@ export interface WechatProviders {
 export interface WechatConfig {
   appid: string;
   secret: string;
+  /** Cloud Run sets `http://api.weixin.qq.com`; every other environment keeps the default https origin. */
+  apiBase?: string;
 }
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -89,6 +91,7 @@ export function createWechatProviders(config: WechatConfig, deps: WechatDeps = {
   const now = deps.now ?? Date.now;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const { appid, secret } = config;
+  const API_BASE = (config.apiBase ?? DEFAULT_API_BASE).replace(/\/+$/, '');
 
   /** Performs one HTTP call and splits WeChat's errcode envelope from the payload. URLs are never put in errors: they can carry the secret or token. */
   async function call(api: string, url: string, init: RequestInit): Promise<WechatResult> {
@@ -127,13 +130,12 @@ export function createWechatProviders(config: WechatConfig, deps: WechatDeps = {
     return parsed.data;
   }
 
-  const tokens = new AccessTokenCache(now, async forceRefresh => {
-    const api = 'stable_token';
-    const result = await call(api, `${API_BASE}/cgi-bin/stable_token`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ grant_type: 'client_credential', appid, secret, force_refresh: forceRefresh }),
-    });
+  // GET /cgi-bin/token rather than POST /cgi-bin/stable_token: the cloud-run sidecar that fronts
+  // api.weixin.qq.com answers 502 to the latter while GETs and ordinary POSTs pass through.
+  const tokens = new AccessTokenCache(now, async () => {
+    const api = 'token';
+    const query = new URLSearchParams({ grant_type: 'client_credential', appid, secret });
+    const result = await call(api, `${API_BASE}/cgi-bin/token?${query}`, { method: 'GET' });
     if (!result.ok) fail(api, result);
     const { access_token, expires_in } = parse(api, tokenBody, result.body);
     return { token: access_token, expiresAt: now() + expires_in * 1000 };

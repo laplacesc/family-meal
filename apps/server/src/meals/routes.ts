@@ -20,7 +20,7 @@ import type { Tx } from '../households/locking';
 import { requireCleanText } from '../households/moderation';
 import { after, decodeCursor, descendingKeys, encodeCursor } from '../pagination';
 import type { SortKey } from '../pagination';
-import type { ObjectStorage } from '../providers/cos';
+import type { ObjectStorage } from '../providers/cloud-storage';
 import type { ContentChecker } from '../providers/wechat';
 import { hasEnqueued } from '../notifications/outbox';
 import { notifyMeal, ordererIds } from './notifications';

@@ -10,7 +10,7 @@ import { registerHouseholdRoutes } from './households/routes';
 import { expirePendingMeals, hasActiveMeals, registerMealRoutes } from './meals/routes';
 import { sendOutboxJob } from './notifications/outbox';
 import { registerNotificationRoutes } from './notifications/routes';
-import { createCosStorage } from './providers/cos';
+import { createCloudStorage } from './providers/cloud-storage';
 import { createWechatProviders } from './providers/wechat';
 import { registerReviewRoutes } from './reviews/routes';
 import { createScheduler } from './scheduler';
@@ -19,13 +19,18 @@ import { OUTBOX_JOB, TICK_MIN_INTERVAL_MS, registerNotificationFlush, registerSc
 const config = loadConfig(process.env);
 const now = () => new Date();
 const { db, pool } = connectDb(config.DATABASE_URL);
-const wechat = createWechatProviders({ appid: config.WECHAT_APP_ID, secret: config.WECHAT_APP_SECRET });
+const wechat = createWechatProviders({
+  appid: config.WECHAT_APP_ID,
+  secret: config.WECHAT_APP_SECRET,
+  apiBase: config.WECHAT_API_BASE,
+});
 const checker = wechat.contentChecker;
-const storage = createCosStorage({
-  bucket: config.COS_BUCKET,
-  region: config.COS_REGION,
-  secretId: config.COS_SECRET_ID,
-  secretKey: config.COS_SECRET_KEY,
+const storage = createCloudStorage({
+  bucket: config.CLOUD_STORAGE_BUCKET,
+  region: config.CLOUD_STORAGE_REGION,
+  apiBase: config.WECHAT_API_BASE,
+  secretId: config.CLOUD_STORAGE_SECRET_ID,
+  secretKey: config.CLOUD_STORAGE_SECRET_KEY,
 });
 const templates: Record<NotificationType, string> = {
   order_rejected: config.WECHAT_TEMPLATE_ORDER_REJECTED,
@@ -74,4 +79,5 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     })();
   });
 }
+await storage.ready();
 await app.listen({ host: config.HOST, port: config.PORT });
