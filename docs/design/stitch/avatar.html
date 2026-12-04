@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>家常饭 · 小程序头像</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #F4F6FA;
+      color: #1A2438;
+      font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+      padding: 56px 40px 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .board-header {
+      width: 100%;
+      max-width: 1064px;
+      margin-bottom: 36px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .board-title {
+      font-size: 28px;
+      font-weight: 600;
+      color: #1A2438;
+      letter-spacing: 0.02em;
+    }
+
+    .board-subtitle {
+      font-size: 14px;
+      color: #5C6B84;
+    }
+
+    .grid-2x2 {
+      display: grid;
+      grid-template-columns: repeat(2, 512px);
+      gap: 40px;
+      max-width: 1064px;
+    }
+
+    .candidate-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .tile-512 {
+      width: 512px;
+      height: 512px;
+      background-color: #FFFFFF;
+      border: 1px solid #DDE3EE;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .tile-512 svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .preview-row {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .circle-96 {
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 1px solid #DDE3EE;
+      background-color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .circle-96 svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .candidate-name {
+      font-size: 18px;
+      font-weight: 500;
+      color: #1A2438;
+      letter-spacing: 0.04em;
+    }
+  </style>
+</head>
+<body>
+  <header class="board-header">
+    <h1 class="board-title">家常饭 · 小程序头像</h1>
+    <span class="board-subtitle">青花饭桌设计规范 · 512×512 方形稿 &amp; 96px 圆形裁切预览</span>
+  </header>
+
+  <main class="grid-2x2">
+    <!-- Candidate 1: 青花碗 -->
+    <section class="candidate-item">
+      <div class="tile-512">
+        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+          <rect width="512" height="512" fill="#FFFFFF" />
+          <!-- Cobalt disc -->
+          <circle cx="256" cy="256" r="204" fill="#2B4C9B" />
+          <!-- Three short steam curls above -->
+          <path d="M206 184 C196 168, 216 152, 206 136" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" />
+          <path d="M256 172 C246 156, 266 140, 256 124" fill="none" stroke="#C98A1B" stroke-width="14" stroke-linecap="round" />
+          <path d="M306 184 C296 168, 316 152, 306 136" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" />
+          <!-- White porcelain rice bowl (side view) -->
+          <path d="M132 228 H380 C380 306, 330 356, 256 356 C182 356, 132 306, 132 228 Z" fill="#FFFFFF" />
+          <!-- Bowl foot ring -->
+          <rect x="212" y="352" width="88" height="20" rx="6" fill="#FFFFFF" />
+          <!-- Cobalt rim band -->
+          <rect x="144" y="242" width="224" height="14" rx="7" fill="#2B4C9B" />
+          <!-- Simple 缠枝 (scroll) motif on bowl body -->
+          <path d="M174 294 C194 274, 218 274, 232 294 C246 314, 266 314, 280 294 C294 274, 318 274, 338 294" fill="none" stroke="#2B4C9B" stroke-width="12" stroke-linecap="round" />
+          <circle cx="203" cy="284" r="6" fill="#2B4C9B" />
+          <circle cx="309" cy="284" r="6" fill="#2B4C9B" />
+        </svg>
+      </div>
+      <div class="preview-row">
+        <div class="circle-96">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#FFFFFF" />
+            <circle cx="256" cy="256" r="204" fill="#2B4C9B" />
+            <path d="M206 184 C196 168, 216 152, 206 136" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" />
+            <path d="M256 172 C246 156, 266 140, 256 124" fill="none" stroke="#C98A1B" stroke-width="14" stroke-linecap="round" />
+            <path d="M306 184 C296 168, 316 152, 306 136" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" />
+            <path d="M132 228 H380 C380 306, 330 356, 256 356 C182 356, 132 306, 132 228 Z" fill="#FFFFFF" />
+            <rect x="212" y="352" width="88" height="20" rx="6" fill="#FFFFFF" />
+            <rect x="144" y="242" width="224" height="14" rx="7" fill="#2B4C9B" />
+            <path d="M174 294 C194 274, 218 274, 232 294 C246 314, 266 314, 280 294 C294 274, 318 274, 338 294" fill="none" stroke="#2B4C9B" stroke-width="12" stroke-linecap="round" />
+            <circle cx="203" cy="284" r="6" fill="#2B4C9B" />
+            <circle cx="309" cy="284" r="6" fill="#2B4C9B" />
+          </svg>
+        </div>
+        <span class="candidate-name">青花碗</span>
+      </div>
+    </section>
+
+    <!-- Candidate 2: 碗中家 -->
+    <section class="candidate-item">
+      <div class="tile-512">
+        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+          <rect width="512" height="512" fill="#FFFFFF" />
+          <!-- Signature bowl frame seen from above: cobalt rim ring + white gap -->
+          <circle cx="256" cy="256" r="192" fill="none" stroke="#2B4C9B" stroke-width="32" />
+          <circle cx="256" cy="256" r="148" fill="#F4F6FA" />
+          <!-- Tiny house roof shape formed by a pair of chopsticks inside -->
+          <line x1="162" y1="274" x2="278" y2="174" stroke="#2B4C9B" stroke-width="22" stroke-linecap="round" />
+          <line x1="350" y1="274" x2="234" y2="174" stroke="#2B4C9B" stroke-width="22" stroke-linecap="round" />
+          <!-- House body / base -->
+          <path d="M196 266 V328 H316 V266" fill="none" stroke="#2B4C9B" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Warm soy amber doorway/hearth accent -->
+          <rect x="238" y="284" width="36" height="44" rx="6" fill="#C98A1B" />
+        </svg>
+      </div>
+      <div class="preview-row">
+        <div class="circle-96">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#FFFFFF" />
+            <circle cx="256" cy="256" r="192" fill="none" stroke="#2B4C9B" stroke-width="32" />
+            <circle cx="256" cy="256" r="148" fill="#F4F6FA" />
+            <line x1="162" y1="274" x2="278" y2="174" stroke="#2B4C9B" stroke-width="22" stroke-linecap="round" />
+            <line x1="350" y1="274" x2="234" y2="174" stroke="#2B4C9B" stroke-width="22" stroke-linecap="round" />
+            <path d="M196 266 V328 H316 V266" fill="none" stroke="#2B4C9B" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+            <rect x="238" y="284" width="36" height="44" rx="6" fill="#C98A1B" />
+          </svg>
+        </div>
+        <span class="candidate-name">碗中家</span>
+      </div>
+    </section>
+
+    <!-- Candidate 3: 饭字印 -->
+    <section class="candidate-item">
+      <div class="tile-512">
+        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+          <rect width="512" height="512" fill="#FFFFFF" />
+          <!-- Cobalt rounded square seal -->
+          <rect x="76" y="76" width="360" height="360" rx="64" fill="#2B4C9B" />
+          <!-- Inner seal frame -->
+          <rect x="102" y="102" width="308" height="308" rx="44" fill="none" stroke="#FFFFFF" stroke-width="10" />
+          <!-- Geometric white 「饭」 character -->
+          <!-- Left radical: 饣 -->
+          <path d="M188 152 L144 210" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+          <path d="M168 186 H224 L204 226" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M182 226 V344 L220 314" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+          <!-- Right radical: 反 -->
+          <path d="M258 172 H354" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+          <path d="M262 172 V246 C262 296, 248 334, 228 360" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+          <path d="M264 234 H348 C338 292, 304 334, 256 360" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M276 254 L356 356" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+          <!-- Tiny soy amber seal dot -->
+          <circle cx="360" cy="148" r="12" fill="#C98A1B" />
+        </svg>
+      </div>
+      <div class="preview-row">
+        <div class="circle-96">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#FFFFFF" />
+            <rect x="76" y="76" width="360" height="360" rx="64" fill="#2B4C9B" />
+            <rect x="102" y="102" width="308" height="308" rx="44" fill="none" stroke="#FFFFFF" stroke-width="10" />
+            <path d="M188 152 L144 210" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+            <path d="M168 186 H224 L204 226" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M182 226 V344 L220 314" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M258 172 H354" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+            <path d="M262 172 V246 C262 296, 248 334, 228 360" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+            <path d="M264 234 H348 C338 292, 304 334, 256 360" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M276 254 L356 356" fill="none" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" />
+            <circle cx="360" cy="148" r="12" fill="#C98A1B" />
+          </svg>
+        </div>
+        <span class="candidate-name">饭字印</span>
+      </div>
+    </section>
+
+    <!-- Candidate 4: 筷与碗 -->
+    <section class="candidate-item">
+      <div class="tile-512">
+        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+          <!-- Full cobalt background -->
+          <rect width="512" height="512" fill="#2B4C9B" />
+          <!-- Two crossing chopsticks with generous padding for circular crop -->
+          <line x1="176" y1="138" x2="344" y2="254" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round" />
+          <line x1="336" y1="138" x2="168" y2="254" stroke="#C98A1B" stroke-width="20" stroke-linecap="round" />
+          <!-- White half-circle bowl -->
+          <path d="M136 266 H376 A120 120 0 0 1 136 266 Z" fill="#FFFFFF" />
+          <!-- Minimal foot -->
+          <rect x="216" y="382" width="80" height="16" rx="8" fill="#FFFFFF" />
+        </svg>
+      </div>
+      <div class="preview-row">
+        <div class="circle-96">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#2B4C9B" />
+            <line x1="176" y1="138" x2="344" y2="254" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round" />
+            <line x1="336" y1="138" x2="168" y2="254" stroke="#C98A1B" stroke-width="20" stroke-linecap="round" />
+            <path d="M136 266 H376 A120 120 0 0 1 136 266 Z" fill="#FFFFFF" />
+            <rect x="216" y="382" width="80" height="16" rx="8" fill="#FFFFFF" />
+          </svg>
+        </div>
+        <span class="candidate-name">筷与碗</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

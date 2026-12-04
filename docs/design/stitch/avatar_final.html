@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>家常饭 · 小程序头像（终稿）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      background-color: #F4F6FA;
+      color: #1A2233;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 24px;
+    }
+    .board {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 40px;
+    }
+    .header {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .title {
+      font-size: 24px;
+      font-weight: 600;
+      color: #1A2233;
+      letter-spacing: 0.02em;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: #6B778C;
+    }
+    .main-tile-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .main-tile {
+      width: 512px;
+      height: 512px;
+      border-radius: 24px;
+      overflow: hidden;
+      background-color: #2B4C9B;
+    }
+    .main-tile svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .size-label {
+      font-size: 13px;
+      color: #6B778C;
+      font-variant-numeric: tabular-nums;
+    }
+    .previews {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 48px;
+      padding: 28px 40px;
+      background-color: #FFFFFF;
+      border-radius: 20px;
+      border: 1px solid #E5E9F2;
+    }
+    .preview-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+    .circle-crop {
+      border-radius: 50%;
+      overflow: hidden;
+      background-color: #2B4C9B;
+      flex-shrink: 0;
+    }
+    .circle-crop svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .size-96 {
+      width: 96px;
+      height: 96px;
+    }
+    .size-48 {
+      width: 48px;
+      height: 48px;
+    }
+    .size-32 {
+      width: 32px;
+      height: 32px;
+    }
+  </style>
+</head>
+<body>
+  <main class="board">
+    <header class="header">
+      <h1 class="title">家常饭 · 小程序头像（终稿）</h1>
+      <p class="subtitle">青花碗 · 512×512 方形原稿与微信圆形裁切预览</p>
+    </header>
+
+    <section class="main-tile-wrap">
+      <div class="main-tile">
+        <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+          <rect width="512" height="512" fill="#2B4C9B" />
+          <!-- Steam: three short curls, stroke-width 18, round caps, separated by >= 20px -->
+          <path d="M 200 198 C 190 180, 210 166, 200 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+          <path d="M 256 190 C 246 170, 266 154, 256 134" fill="none" stroke="#C98A1B" stroke-width="18" stroke-linecap="round" />
+          <path d="M 312 198 C 302 180, 322 166, 312 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+          <!-- White side-view bowl + foot ring -->
+          <rect x="206" y="346" width="100" height="26" rx="10" fill="#FFFFFF" />
+          <path d="M 136 222 C 136 314, 186 354, 256 354 C 326 354, 376 314, 376 222 Z" fill="#FFFFFF" />
+          <!-- Cobalt rim band -->
+          <line x1="148" y1="244" x2="364" y2="244" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+          <!-- Simplified 缠枝 motif: single smooth cobalt wave line with two small round curls -->
+          <path d="M 168 286 Q 197 264, 226 286 T 286 286 T 344 286" fill="none" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+          <circle cx="198" cy="306" r="8" fill="#2B4C9B" />
+          <circle cx="314" cy="306" r="8" fill="#2B4C9B" />
+        </svg>
+      </div>
+      <span class="size-label">512 × 512 px</span>
+    </section>
+
+    <section class="previews" aria-label="圆形裁切预览">
+      <div class="preview-item">
+        <div class="circle-crop size-96">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#2B4C9B" />
+            <path d="M 200 198 C 190 180, 210 166, 200 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+            <path d="M 256 190 C 246 170, 266 154, 256 134" fill="none" stroke="#C98A1B" stroke-width="18" stroke-linecap="round" />
+            <path d="M 312 198 C 302 180, 322 166, 312 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+            <rect x="206" y="346" width="100" height="26" rx="10" fill="#FFFFFF" />
+            <path d="M 136 222 C 136 314, 186 354, 256 354 C 326 354, 376 314, 376 222 Z" fill="#FFFFFF" />
+            <line x1="148" y1="244" x2="364" y2="244" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+            <path d="M 168 286 Q 197 264, 226 286 T 286 286 T 344 286" fill="none" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+            <circle cx="198" cy="306" r="8" fill="#2B4C9B" />
+            <circle cx="314" cy="306" r="8" fill="#2B4C9B" />
+          </svg>
+        </div>
+        <span class="size-label">96 px</span>
+      </div>
+
+      <div class="preview-item">
+        <div class="circle-crop size-48">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#2B4C9B" />
+            <path d="M 200 198 C 190 180, 210 166, 200 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+            <path d="M 256 190 C 246 170, 266 154, 256 134" fill="none" stroke="#C98A1B" stroke-width="18" stroke-linecap="round" />
+            <path d="M 312 198 C 302 180, 322 166, 312 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+            <rect x="206" y="346" width="100" height="26" rx="10" fill="#FFFFFF" />
+            <path d="M 136 222 C 136 314, 186 354, 256 354 C 326 354, 376 314, 376 222 Z" fill="#FFFFFF" />
+            <line x1="148" y1="244" x2="364" y2="244" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+            <path d="M 168 286 Q 197 264, 226 286 T 286 286 T 344 286" fill="none" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+            <circle cx="198" cy="306" r="8" fill="#2B4C9B" />
+            <circle cx="314" cy="306" r="8" fill="#2B4C9B" />
+          </svg>
+        </div>
+        <span class="size-label">48 px</span>
+      </div>
+
+      <div class="preview-item">
+        <div class="circle-crop size-32">
+          <svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+            <rect width="512" height="512" fill="#2B4C9B" />
+            <path d="M 200 198 C 190 180, 210 166, 200 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+            <path d="M 256 190 C 246 170, 266 154, 256 134" fill="none" stroke="#C98A1B" stroke-width="18" stroke-linecap="round" />
+            <path d="M 312 198 C 302 180, 322 166, 312 148" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" />
+            <rect x="206" y="346" width="100" height="26" rx="10" fill="#FFFFFF" />
+            <path d="M 136 222 C 136 314, 186 354, 256 354 C 326 354, 376 314, 376 222 Z" fill="#FFFFFF" />
+            <line x1="148" y1="244" x2="364" y2="244" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+            <path d="M 168 286 Q 197 264, 226 286 T 286 286 T 344 286" fill="none" stroke="#2B4C9B" stroke-width="15" stroke-linecap="round" />
+            <circle cx="198" cy="306" r="8" fill="#2B4C9B" />
+            <circle cx="314" cy="306" r="8" fill="#2B4C9B" />
+          </svg>
+        </div>
+        <span class="size-label">32 px</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
