@@ -36,10 +36,12 @@
 - [x] 6.3 构建 linux/amd64 镜像推 ccr，发布新版本（必须在开启开放接口服务之后创建）
 - [x] 6.4 线上验证：登录探针 401、`wx.cloud.uploadFile` 上传成功、`complete` 200 且写回 `trace_id`、签名 URL 200、审核回调 8 秒落 `pass`（此前 `checking` 不落 `pass` 的根因是 `stable_token` POST 被侧车 502，见 D12）
 - [x] 6.5 一次性脚本跨桶复制图片：实际 22 个对象（旧桶缺 23 个未完成上传的空记录），逐个 `getObject`→`putObject`，`images` 表 `pass` 行签名 URL 200；未写 `x-cos-meta-fileid`（展示走服务端签名 URL，不依赖元数据）
-- [ ] 6.6 删除 `COS_*` 环境变量触发新版本，再删 CAM 子账号 `family-meal-server`、策略 `FamilyMealCosObjectAccess`、旧桶与小程序域名白名单
 - [x] 6.7 `docs/deploy.md` 改为云托管存储，grep 确认无 COS/CAM/白名单残留
+- [ ] 6.8 控制台删除 `COS_*` 环境变量（需用户保存，云托管会自动新建版本）
+- [ ] 6.9 小程序后台删除 COS 域名白名单（uploadFile/downloadFile 两项，需管理员扫码）
+- [ ] 6.10 观察一周后删除旧桶 `family-meal-1546543376`；CAM 子账号 `family-meal-server` 与策略 `FamilyMealCosObjectAccess` **保留**——开放接口服务的临时密钥对 COS 返回 `InvalidAccessKeyId`，静态密钥是当前唯一可用的鉴权通道（见 D11）
 
 ## 7. 收尾
 
-- [ ] 7.1 提交并推送（确认无密钥入库）
-- [ ] 7.2 清理 cloudbase 相关残留（文档/脚本/配置），grep 复核
+- [x] 7.1 提交并推送（`910476c`，已确认无密钥入库）
+- [x] 7.2 清理 cloudbase 相关残留：`grep -iE 'cloudbase|@cloudbase|tcb '` 全仓无命中（仅本任务行）
