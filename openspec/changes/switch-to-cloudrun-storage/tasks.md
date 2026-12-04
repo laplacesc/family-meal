@@ -38,7 +38,7 @@
 - [x] 6.5 一次性脚本跨桶复制图片：实际 22 个对象（旧桶缺 23 个未完成上传的空记录），逐个 `getObject`→`putObject`，`images` 表 `pass` 行签名 URL 200；未写 `x-cos-meta-fileid`（展示走服务端签名 URL，不依赖元数据）
 - [x] 6.7 `docs/deploy.md` 改为云托管存储，grep 确认无 COS/CAM/白名单残留
 - [x] 6.8 控制台删除 `COS_*` 环境变量（保存后自动发布 `family-meal-022`，实测 `/healthz`、`/healthz/db` 200）
-- [ ] 6.9 小程序后台删除 COS 域名白名单（uploadFile/downloadFile 两项，需管理员扫码）
+- [x] 6.9 小程序后台删除 COS 域名白名单（uploadFile/downloadFile 两项，用户已扫码保存）
 - [x] 6.10 已删除旧桶 `family-meal-1546543376`（清空 23 个对象后删桶），策略收紧到只允许新桶的 `PostObject/PutObject/GetObject/HeadObject/DeleteObject`；CAM 子账号 `family-meal-server` 与策略 `FamilyMealCosObjectAccess` **保留**——开放接口服务的临时密钥对 COS 返回 `InvalidAccessKeyId`，静态密钥是当前唯一可用的鉴权通道（见 D11）
 
 ## 7. 收尾
