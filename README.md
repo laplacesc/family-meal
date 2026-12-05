@@ -8,6 +8,16 @@ apps/miniprogram  原生微信小程序（TypeScript，esbuild 构建到 dist/�
 packages/shared   前后端共用的类型、zod schema、错误码
 ```
 
+## 应用截图
+
+| 首页 | 菜品库 | 菜品详情 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="首页" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="菜品库" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="菜品详情" width="240" /> |
+
+| 家庭餐次 | 我要点菜 | 餐次详情 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/meal-list.png" alt="家庭餐次" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="我要点菜" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="餐次详情" width="240" /> |
+
 ## 本地开发
 
 需要 Node.js 24+、pnpm 12（`corepack enable`）、Docker，以及微信开发者工具。
