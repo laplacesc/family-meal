@@ -1,4 +1,8 @@
-# 家常饭
+<p align="center">
+  <img src="docs/design/avatar/avatar.svg" alt="家常饭" width="128" height="128" />
+</p>
+
+<h1 align="center">家常饭</h1>
 
 家庭点餐微信小程序：成员按餐次点菜，厨师发布菜品、认领餐次、开饭，吃过的人评价。
 
