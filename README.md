@@ -1,10 +1,14 @@
+# Family Meal _(family-meal)_
+
 <p align="center">
   <img src="docs/design/avatar/avatar.svg" alt="Family Meal" width="128" height="128" />
 </p>
 
-<h1 align="center">Family Meal</h1>
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
 
-English | [简体中文](README.zh-CN.md)
+WeChat mini program for family meals: order dishes, claim the cooking and leave reviews
+
+English | [简体中文](README.zh.md)
 
 A WeChat mini program for family meal ordering: members order dishes per meal, the cook publishes dishes, claims meals and serves them, and those who ate leave reviews.
 
@@ -14,19 +18,23 @@ apps/miniprogram  Native WeChat mini program (TypeScript, built to dist/ with es
 packages/shared   Types, zod schemas and error codes shared by frontend and backend
 ```
 
-## Screenshots
+## Table of Contents
 
-| Home (首页) | Dish library (菜品库) | Dish details (菜品详情) |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="Home" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="Dish library" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="Dish details" width="240" /> |
+- [Install](#install)
+- [Usage](#usage)
+- [Screenshots](#screenshots)
+- [Checks](#checks)
+- [Maintainers](#maintainers)
+- [Contributing](#contributing)
+- [License](#license)
 
-| Family meals (家庭餐次) | Order dishes (我要点菜) | Meal details (餐次详情) |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/meal-list.png" alt="Family meals" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="Order dishes" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="Meal details" width="240" /> |
+## Install
 
-## Local development
+### Dependencies
 
 Requires Node.js 24+, pnpm 12 (`corepack enable`), Docker, and WeChat DevTools.
+
+### Local development
 
 ```sh
 pnpm install
@@ -62,6 +70,8 @@ docker tag docker.m.daocloud.io/library/mysql:8.0 mysql:8.0
 
 Storage uses the object storage built into Cloud Run (backed by COS, private read/write, bucket created by the platform). By default the open API `/_/cos/getauth` is used to obtain temporary credentials, renewed automatically before expiry; if `CLOUD_STORAGE_SECRET_ID`/`_KEY` are configured as a pair in production, that CAM sub-account signs directly (the current transitional solution). In local development, uploads are unavailable when neither is present; all other features work normally.
 
+## Usage
+
 ### Mini program
 
 ```sh
@@ -76,6 +86,18 @@ Import `apps/miniprogram` into WeChat DevTools (the project loads from `dist/`),
 | `MP_CLOUD_ENV` | Cloud Run environment ID called by the trial and release versions, default `family-meal-d5gkkxec7d90fd16f` |
 | `MP_CLOUD_SERVICE` | Cloud Run service name, default `family-meal` |
 
+For production deployment, see [docs/deploy.md](docs/deploy.md).
+
+## Screenshots
+
+| Home (首页) | Dish library (菜品库) | Dish details (菜品详情) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="Home" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="Dish library" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="Dish details" width="240" /> |
+
+| Family meals (家庭餐次) | Order dishes (我要点菜) | Meal details (餐次详情) |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/meal-list.png" alt="Family meals" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="Order dishes" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="Meal details" width="240" /> |
+
 ## Checks
 
 ```sh
@@ -88,4 +110,14 @@ pnpm lint
 
 After modifying `apps/server/src/**/schema.ts`, run `pnpm --filter @family-meal/server db:generate` to generate a migration; do not edit `apps/server/drizzle/` by hand.
 
-For production deployment, see [docs/deploy.md](docs/deploy.md).
+## Maintainers
+
+[@laplacesc](https://github.com/laplacesc)
+
+## Contributing
+
+Questions are welcome in the [issues](https://github.com/laplacesc/family-meal/issues). Pull requests are accepted; please run `pnpm typecheck`, `pnpm test` and `pnpm lint` before submitting.
+
+## License
+
+MIT © laplacesc — see [LICENSE](LICENSE).

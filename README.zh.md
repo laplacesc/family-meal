@@ -1,8 +1,12 @@
+# 家常饭 _(family-meal)_
+
 <p align="center">
   <img src="docs/design/avatar/avatar.svg" alt="家常饭" width="128" height="128" />
 </p>
 
-<h1 align="center">家常饭</h1>
+[![standard-readme compliant](https://img.shields.io/badge/readme%20style-standard-brightgreen.svg)](https://github.com/RichardLitt/standard-readme)
+
+家庭用餐微信小程序：点菜、认领做饭、写评价
 
 [English](README.md) | 简体中文
 
@@ -14,19 +18,23 @@ apps/miniprogram  原生微信小程序（TypeScript，esbuild 构建到 dist/�
 packages/shared   前后端共用的类型、zod schema、错误码
 ```
 
-## 应用截图
+## 目录
 
-| 首页 | 菜品库 | 菜品详情 |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="首页" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="菜品库" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="菜品详情" width="240" /> |
+- [安装](#安装)
+- [使用](#使用)
+- [应用截图](#应用截图)
+- [检查](#检查)
+- [维护者](#维护者)
+- [贡献](#贡献)
+- [许可证](#许可证)
 
-| 家庭餐次 | 我要点菜 | 餐次详情 |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/meal-list.png" alt="家庭餐次" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="我要点菜" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="餐次详情" width="240" /> |
+## 安装
 
-## 本地开发
+### 依赖
 
 需要 Node.js 24+、pnpm 12（`corepack enable`）、Docker，以及微信开发者工具。
+
+### 本地开发
 
 ```sh
 pnpm install
@@ -62,6 +70,8 @@ docker tag docker.m.daocloud.io/library/mysql:8.0 mysql:8.0
 
 存储用云托管自带的对象存储（底层 COS，私有读写，桶由平台创建）。默认用开放接口 `/_/cos/getauth` 取临时密钥，过期前自动续；线上若成对配置 `CLOUD_STORAGE_SECRET_ID`/`_KEY`，则直接用该 CAM 子账号签名（当前过渡方案）。本地开发两者都没有时上传不可用，其余功能正常。
 
+## 使用
+
 ### 小程序
 
 ```sh
@@ -76,6 +86,18 @@ pnpm --filter @family-meal/miniprogram watch   # 或 build
 | `MP_CLOUD_ENV` | 体验版、正式版调用的云托管环境 ID，默认 `family-meal-d5gkkxec7d90fd16f` |
 | `MP_CLOUD_SERVICE` | 云托管服务名，默认 `family-meal` |
 
+生产部署见 [docs/deploy.md](docs/deploy.md)。
+
+## 应用截图
+
+| 首页 | 菜品库 | 菜品详情 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/home.png" alt="首页" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="菜品库" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="菜品详情" width="240" /> |
+
+| 家庭餐次 | 我要点菜 | 餐次详情 |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/meal-list.png" alt="家庭餐次" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="我要点菜" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="餐次详情" width="240" /> |
+
 ## 检查
 
 ```sh
@@ -88,4 +110,14 @@ pnpm lint
 
 修改 `apps/server/src/**/schema.ts` 后运行 `pnpm --filter @family-meal/server db:generate` 生成迁移，不要手改 `apps/server/drizzle/`。
 
-生产部署见 [docs/deploy.md](docs/deploy.md)。
+## 维护者
+
+[@laplacesc](https://github.com/laplacesc)
+
+## 贡献
+
+有问题请到 [issues](https://github.com/laplacesc/family-meal/issues) 提出。欢迎提交 PR；提交前请运行 `pnpm typecheck`、`pnpm test` 和 `pnpm lint`。
+
+## 许可证
+
+MIT © laplacesc — 见 [LICENSE](LICENSE)。
