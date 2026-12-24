@@ -24,6 +24,7 @@ packages/shared   前后端共用的类型、zod schema、错误码
 - [使用](#使用)
 - [应用截图](#应用截图)
 - [检查](#检查)
+- [发版](#发版)
 - [维护者](#维护者)
 - [贡献](#贡献)
 - [许可证](#许可证)
@@ -109,6 +110,14 @@ pnpm lint
 `TEST_DATABASE_URL` 可覆盖测试库地址。
 
 修改 `apps/server/src/**/schema.ts` 后运行 `pnpm --filter @family-meal/server db:generate` 生成迁移，不要手改 `apps/server/drizzle/`。
+
+## 发版
+
+1. 把 `apps/server`、`apps/miniprogram`、`packages/shared` 三个 `package.json` 的 `version` 改成同一个新版本号。
+2. 按 [Release Notes 模板](https://githubstart.com/zh-Hans/guides/github-release-notes-template/)编写 `docs/releases/v<版本号>.md`，第一行会作为 Release 标题。
+3. 提交到 `main`，再推送 tag `v<版本号>`。[Release 工作流](.github/workflows/release.yml)会先跑检查和构建，通过后发布 GitHub Release。
+
+在分支上手动运行该工作流只做检查。它不负责部署，服务端和小程序的部署见 [docs/deploy.md](docs/deploy.md)。
 
 ## 维护者
 

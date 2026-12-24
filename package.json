@@ -8,7 +8,7 @@
   },
   "scripts": {
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "test": "node --test scripts/check-release-notes.test.mjs && pnpm -r test",
     "lint": "eslint .",
     "db:up": "docker compose up -d db"
   },

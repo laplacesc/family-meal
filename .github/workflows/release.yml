@@ -1,0 +1,55 @@
+name: Release
+# 推送 v* tag：检查通过后发布 GitHub Release；手动运行（非 tag）只做检查，不发布。
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check versions and release notes
+        run: |
+          set -euo pipefail
+          versions="$(node -p "['apps/server', 'apps/miniprogram', 'packages/shared'].map((dir) => require('./' + dir + '/package.json').version).join('\n')" | sort -u)"
+          if [ "$(wc -l <<< "$versions")" -ne 1 ]; then
+            echo "Package versions differ: ${versions//$'\n'/, }" >&2
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$versions" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version $versions" >&2
+            exit 1
+          fi
+          node scripts/check-release-notes.mjs "v$versions"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: docker compose up -d --wait db
+      - run: pnpm test
+      - run: pnpm -r build
+      - run: docker build -t family-meal-server .
+  publish:
+    if: github.ref_type == 'tag'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="$(node scripts/check-release-notes.mjs "$GITHUB_REF_NAME")"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file "docs/releases/$GITHUB_REF_NAME.md"

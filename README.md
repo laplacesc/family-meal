@@ -24,6 +24,7 @@ packages/shared   Types, zod schemas and error codes shared by frontend and back
 - [Usage](#usage)
 - [Screenshots](#screenshots)
 - [Checks](#checks)
+- [Releasing](#releasing)
 - [Maintainers](#maintainers)
 - [Contributing](#contributing)
 - [License](#license)
@@ -109,6 +110,14 @@ pnpm lint
 `TEST_DATABASE_URL` overrides the test database address.
 
 After modifying `apps/server/src/**/schema.ts`, run `pnpm --filter @family-meal/server db:generate` to generate a migration; do not edit `apps/server/drizzle/` by hand.
+
+## Releasing
+
+1. Set the same `version` in the `package.json` of `apps/server`, `apps/miniprogram` and `packages/shared`.
+2. Write `docs/releases/v<version>.md` following the [release notes template](https://githubstart.com/zh-Hans/guides/github-release-notes-template/); its first line becomes the release title.
+3. Commit to `main`, then push the tag `v<version>`. The [Release workflow](.github/workflows/release.yml) runs the checks and builds, then publishes the GitHub Release.
+
+Running the workflow manually on a branch only runs the checks. It does not deploy: see [docs/deploy.md](docs/deploy.md) for the server and mini program.
 
 ## Maintainers
 
