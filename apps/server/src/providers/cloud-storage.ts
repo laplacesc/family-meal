@@ -221,7 +221,7 @@ export function createCloudStorage(
         };
       } catch (error) {
         if (statusCodeOf(error) === 404) return null;
-        throw new Error(`云存储读取对象失败（${statusCodeOf(error) ?? '网络错误'}）`);
+        throw new Error(`云存储读取对象失败（${statusCodeOf(error) ?? '网络错误'}）`, { cause: error });
       }
     },
 
@@ -231,7 +231,7 @@ export function createCloudStorage(
         await requireClient().deleteObject({ Bucket: bucket, Region: region, Key: key });
       } catch (error) {
         // DELETE Object answers 204 whether or not the key existed; 404 means the bucket view already lacks it.
-        if (statusCodeOf(error) !== 404) throw new Error(`云存储删除对象失败（${statusCodeOf(error) ?? '网络错误'}）`);
+        if (statusCodeOf(error) !== 404) throw new Error(`云存储删除对象失败（${statusCodeOf(error) ?? '网络错误'}）`, { cause: error });
       }
     },
   };
