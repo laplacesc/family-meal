@@ -1,89 +1,91 @@
 <p align="center">
-  <img src="docs/design/avatar/avatar.svg" alt="家常饭" width="128" height="128" />
+  <img src="docs/design/avatar/avatar.svg" alt="Family Meal" width="128" height="128" />
 </p>
 
-<h1 align="center">家常饭</h1>
+<h1 align="center">Family Meal</h1>
 
-家庭点餐微信小程序：成员按餐次点菜，厨师发布菜品、认领餐次、开饭，吃过的人评价。
+English | [简体中文](README.zh-CN.md)
+
+A WeChat mini program for family meal ordering: members order dishes per meal, the cook publishes dishes, claims meals and serves them, and those who ate leave reviews.
 
 ```
-apps/server       Fastify + Drizzle + MySQL 8.0 API，部署在微信云托管
-apps/miniprogram  原生微信小程序（TypeScript，esbuild 构建到 dist/）
-packages/shared   前后端共用的类型、zod schema、错误码
+apps/server       Fastify + Drizzle + MySQL 8.0 API, deployed on WeChat Cloud Run
+apps/miniprogram  Native WeChat mini program (TypeScript, built to dist/ with esbuild)
+packages/shared   Types, zod schemas and error codes shared by frontend and backend
 ```
 
-## 应用截图
+## Screenshots
 
-| 首页 | 菜品库 | 菜品详情 |
+| Home (首页) | Dish library (菜品库) | Dish details (菜品详情) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.png" alt="首页" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="菜品库" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="菜品详情" width="240" /> |
+| <img src="docs/screenshots/home.png" alt="Home" width="240" /> | <img src="docs/screenshots/dish-list.png" alt="Dish library" width="240" /> | <img src="docs/screenshots/dish-detail.png" alt="Dish details" width="240" /> |
 
-| 家庭餐次 | 我要点菜 | 餐次详情 |
+| Family meals (家庭餐次) | Order dishes (我要点菜) | Meal details (餐次详情) |
 | :---: | :---: | :---: |
-| <img src="docs/screenshots/meal-list.png" alt="家庭餐次" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="我要点菜" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="餐次详情" width="240" /> |
+| <img src="docs/screenshots/meal-list.png" alt="Family meals" width="240" /> | <img src="docs/screenshots/meal-order.png" alt="Order dishes" width="240" /> | <img src="docs/screenshots/meal-detail.png" alt="Meal details" width="240" /> |
 
-## 本地开发
+## Local development
 
-需要 Node.js 24+、pnpm 12（`corepack enable`）、Docker，以及微信开发者工具。
+Requires Node.js 24+, pnpm 12 (`corepack enable`), Docker, and WeChat DevTools.
 
 ```sh
 pnpm install
-pnpm db:up                                  # MySQL 8.0（utf8mb4 / utf8mb4_bin），监听 127.0.0.1:33069
-cp apps/server/.env.example apps/server/.env  # 填入下方环境变量
+pnpm db:up                                  # MySQL 8.0 (utf8mb4 / utf8mb4_bin), listening on 127.0.0.1:33069
+cp apps/server/.env.example apps/server/.env  # Fill in the environment variables below
 pnpm --filter @family-meal/server db:migrate
 pnpm --filter @family-meal/server dev       # http://127.0.0.1:3000/healthz
 ```
 
-拉取 `mysql:8.0` 失败时可以先从镜像源拉取再打本地标签：
+If pulling `mysql:8.0` fails, you can pull it from a mirror first and then tag it locally:
 
 ```sh
 docker pull docker.m.daocloud.io/library/mysql:8.0
 docker tag docker.m.daocloud.io/library/mysql:8.0 mysql:8.0
 ```
 
-### 服务端环境变量
+### Server environment variables
 
-`apps/server/.env`（`dev` 和 `db:migrate` 会读取；缺任何一项服务都拒绝启动，并列出缺失的变量名）：
+`apps/server/.env` (read by `dev` and `db:migrate`; if any entry is missing the service refuses to start and lists the missing variable names):
 
-| 变量 | 说明 |
+| Variable | Description |
 |---|---|
-| `HOST` / `PORT` | 监听地址，默认 `0.0.0.0:3000`；本地开发在 `.env` 里写 `HOST=127.0.0.1` |
-| `DATABASE_URL` | 本地为 `mysql://root:mysql@127.0.0.1:33069/family_meal`；库的字符集必须是 `utf8mb4`、排序规则 `utf8mb4_bin`，否则 `db:migrate` 拒绝执行 |
-| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 小程序后台「开发管理 → 开发设置」 |
-| `WECHAT_EVENTS_TOKEN` | 可选。只在消息推送到公网地址时用于校验签名；云托管内网推送不带签名，不需要它 |
-| `CLOUD_STORAGE_BUCKET` | 云托管「存储配置」里的桶名，形如 `6661-family-meal-d5gkkxec7d90fd16f-1250000000` |
-| `CLOUD_STORAGE_REGION` | 同一页的地域，如 `ap-shanghai` |
-| `CLOUD_STORAGE_SECRET_ID` / `CLOUD_STORAGE_SECRET_KEY` | 可选，成对提供时直接用这对密钥签名，不再调开放接口；不填则用开放接口下发的临时密钥 |
-| `WECHAT_API_BASE` | 可选，默认 `https://api.weixin.qq.com`；开启「开放接口服务」后必须设为 `http://api.weixin.qq.com` |
-| `WECHAT_TEMPLATE_*` | 五个订阅消息模板 ID：拒单、改时间、取消、开饭、认领 |
-| `WECHAT_TEMPLATE_FIELDS` | 模板关键词到通知字段的 JSON 映射，格式和可用字段见 `.env.example`；关键词不对时服务拒绝启动 |
+| `HOST` / `PORT` | Listen address, default `0.0.0.0:3000`; for local development put `HOST=127.0.0.1` in `.env` |
+| `DATABASE_URL` | Locally `mysql://root:mysql@127.0.0.1:33069/family_meal`; the database character set must be `utf8mb4` and the collation `utf8mb4_bin`, otherwise `db:migrate` refuses to run |
+| `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | Mini program admin console, "Development Management → Development Settings" (开发管理 → 开发设置) |
+| `WECHAT_EVENTS_TOKEN` | Optional. Used only to verify signatures when messages are pushed to a public address; Cloud Run internal-network pushes are unsigned and do not need it |
+| `CLOUD_STORAGE_BUCKET` | Bucket name from the Cloud Run "Storage Configuration" (存储配置) page, of the form `6661-family-meal-d5gkkxec7d90fd16f-1250000000` |
+| `CLOUD_STORAGE_REGION` | Region from the same page, such as `ap-shanghai` |
+| `CLOUD_STORAGE_SECRET_ID` / `CLOUD_STORAGE_SECRET_KEY` | Optional; when provided as a pair, this key is used to sign directly and the open API is no longer called; if omitted, temporary credentials issued by the open API are used |
+| `WECHAT_API_BASE` | Optional, default `https://api.weixin.qq.com`; must be set to `http://api.weixin.qq.com` once the "Open API Service" (开放接口服务) is enabled |
+| `WECHAT_TEMPLATE_*` | Five subscription message template IDs: order rejected, time changed, cancelled, meal served, claimed |
+| `WECHAT_TEMPLATE_FIELDS` | JSON mapping from template keywords to notification fields; see `.env.example` for the format and available fields; the service refuses to start if the keywords are wrong |
 
-存储用云托管自带的对象存储（底层 COS，私有读写，桶由平台创建）。默认用开放接口 `/_/cos/getauth` 取临时密钥，过期前自动续；线上若成对配置 `CLOUD_STORAGE_SECRET_ID`/`_KEY`，则直接用该 CAM 子账号签名（当前过渡方案）。本地开发两者都没有时上传不可用，其余功能正常。
+Storage uses the object storage built into Cloud Run (backed by COS, private read/write, bucket created by the platform). By default the open API `/_/cos/getauth` is used to obtain temporary credentials, renewed automatically before expiry; if `CLOUD_STORAGE_SECRET_ID`/`_KEY` are configured as a pair in production, that CAM sub-account signs directly (the current transitional solution). In local development, uploads are unavailable when neither is present; all other features work normally.
 
-### 小程序
+### Mini program
 
 ```sh
-pnpm --filter @family-meal/miniprogram watch   # 或 build
+pnpm --filter @family-meal/miniprogram watch   # or build
 ```
 
-在微信开发者工具中导入 `apps/miniprogram`（项目会从 `dist/` 加载），在「详情 → 本地设置」中勾选「不校验合法域名」。要走登录，需在 `apps/miniprogram/project.private.config.json`（已被 git 忽略）里填真实 AppID，并与服务端 `WECHAT_APP_ID` 一致。开发版用 `wx.request` 请求本地服务，体验版和正式版用 `wx.cloud.callContainer` 请求云托管。
+Import `apps/miniprogram` into WeChat DevTools (the project loads from `dist/`), and under "Details → Local Settings" (详情 → 本地设置) check "Do not verify valid domain names" (不校验合法域名). To use login, fill in a real AppID in `apps/miniprogram/project.private.config.json` (ignored by git), matching the server's `WECHAT_APP_ID`. The development version calls the local server with `wx.request`; the trial and release versions call Cloud Run with `wx.cloud.callContainer`.
 
-| 构建变量 | 说明 |
+| Build variable | Description |
 |---|---|
-| `MP_DEV_API_BASE_URL` | 开发版请求的地址，默认 `http://127.0.0.1:3000` |
-| `MP_CLOUD_ENV` | 体验版、正式版调用的云托管环境 ID，默认 `family-meal-d5gkkxec7d90fd16f` |
-| `MP_CLOUD_SERVICE` | 云托管服务名，默认 `family-meal` |
+| `MP_DEV_API_BASE_URL` | Address the development version calls, default `http://127.0.0.1:3000` |
+| `MP_CLOUD_ENV` | Cloud Run environment ID called by the trial and release versions, default `family-meal-d5gkkxec7d90fd16f` |
+| `MP_CLOUD_SERVICE` | Cloud Run service name, default `family-meal` |
 
-## 检查
+## Checks
 
 ```sh
 pnpm typecheck
-pnpm test     # 服务端集成测试需要 pnpm db:up；每个测试文件使用独立数据库
+pnpm test     # Server integration tests require pnpm db:up; each test file uses its own database
 pnpm lint
 ```
 
-`TEST_DATABASE_URL` 可覆盖测试库地址。
+`TEST_DATABASE_URL` overrides the test database address.
 
-修改 `apps/server/src/**/schema.ts` 后运行 `pnpm --filter @family-meal/server db:generate` 生成迁移，不要手改 `apps/server/drizzle/`。
+After modifying `apps/server/src/**/schema.ts`, run `pnpm --filter @family-meal/server db:generate` to generate a migration; do not edit `apps/server/drizzle/` by hand.
 
-生产部署见 [docs/deploy.md](docs/deploy.md)。
+For production deployment, see [docs/deploy.md](docs/deploy.md).
