@@ -114,7 +114,7 @@ pnpm lint
 ## 发版
 
 1. 把 `apps/server`、`apps/miniprogram`、`packages/shared` 三个 `package.json` 的 `version` 改成同一个新版本号。
-2. 按 [Release Notes 模板](https://githubstart.com/zh-Hans/guides/github-release-notes-template/)编写 `docs/releases/v<版本号>.md`，正文从二级标题开始；Release 标题就是 tag。
+2. 按 [Release Notes 模板](https://githubstart.com/zh-Hans/guides/github-release-notes-template/)编写 `docs/releases/v<版本号>.md`，正文从二级标题开始；Release 标题自动写成 `<tag> — <发布日期>`。
 3. 提交到 `main`，再推送 tag `v<版本号>`。[Release 工作流](.github/workflows/release.yml)会先跑检查和构建，通过后发布 GitHub Release。
 
 在分支上手动运行该工作流只做检查。它不负责部署，服务端和小程序的部署见 [docs/deploy.md](docs/deploy.md)。
