@@ -114,7 +114,7 @@ After modifying `apps/server/src/**/schema.ts`, run `pnpm --filter @family-meal/
 ## Releasing
 
 1. Set the same `version` in the `package.json` of `apps/server`, `apps/miniprogram` and `packages/shared`.
-2. Write `docs/releases/v<version>.md` following the [release notes template](https://githubstart.com/zh-Hans/guides/github-release-notes-template/); its first line becomes the release title.
+2. Write `docs/releases/v<version>.md` following the [release notes template](https://githubstart.com/zh-Hans/guides/github-release-notes-template/); the tag becomes the release title, so start the file with a `##` section.
 3. Commit to `main`, then push the tag `v<version>`. The [Release workflow](.github/workflows/release.yml) runs the checks and builds, then publishes the GitHub Release.
 
 Running the workflow manually on a branch only runs the checks. It does not deploy: see [docs/deploy.md](docs/deploy.md) for the server and mini program.

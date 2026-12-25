@@ -51,5 +51,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          title="$(node scripts/check-release-notes.mjs "$GITHUB_REF_NAME")"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$title" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
+          node scripts/check-release-notes.mjs "$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
